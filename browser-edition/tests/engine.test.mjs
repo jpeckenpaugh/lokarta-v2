@@ -468,6 +468,38 @@ describe('FateGrantSystem', () => {
     assert.ok(player.action_bar[0] !== null);
     assert.ok(player.action_bar[1] !== null);
   });
+
+  it('auto-grants the primary weapon plus one random weapon at Level 1', () => {
+    for (const vocation of ['magician', 'archer', 'fighter', 'paladin']) {
+      const player = createPlayer(vocation);
+      const grid = new GridMap(10, 10);
+      const result = FateGrantSystem.grantStarterWeapons(player, {
+        gridMap: grid,
+        rng: () => 0.5,
+      });
+
+      assert.equal(result.skipped, false);
+      assert.equal(result.primary.item.type, 'weapon');
+      assert.equal(result.secondary.item.type, 'weapon');
+      assert.notEqual(result.primary.id, result.secondary.id);
+
+      const weapons = player.action_bar.filter(item => item?.type === 'weapon');
+      assert.equal(weapons.length, 2, `${vocation} should start with two weapons`);
+    }
+  });
+
+  it('does not auto-grant a second pair when a weapon is already carried', () => {
+    const player = createPlayer('fighter');
+    const grid = new GridMap(10, 10);
+    FateGrantSystem.grantStarterWeapons(player, { gridMap: grid, rng: () => 0.25 });
+    const before = player.action_bar.filter(item => item?.type === 'weapon').length;
+
+    const second = FateGrantSystem.grantStarterWeapons(player, { gridMap: grid, rng: () => 0.75 });
+    const after = player.action_bar.filter(item => item?.type === 'weapon').length;
+
+    assert.equal(second.skipped, true);
+    assert.equal(after, before);
+  });
 });
 
 // ============================================================================

@@ -1344,6 +1344,18 @@ body {
    Lokarta Forge
    ========================================================================== */
 
+.title-btn.title-guide-btn {
+  border-color: #86efac;
+  color: #86efac;
+}
+
+.title-btn.title-guide-btn:hover {
+  background: linear-gradient(180deg, #14532d, #052e16);
+  color: #dcfce7;
+  border-color: #bbf7d0;
+  box-shadow: 0 0 15px rgba(134, 239, 172, 0.3);
+}
+
 .title-btn.title-forge-btn {
   border-color: #7dd3fc;
   color: #7dd3fc;

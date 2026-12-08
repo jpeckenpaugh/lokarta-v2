@@ -119,6 +119,15 @@ export class TitleScreen {
         else topBtn.classList.remove('muted');
       }
     });
+
+    // First-run onboarding: show the walkthrough once.
+    try {
+      if (!window.localStorage.getItem('lokarta.howToPlaySeen')) {
+        this.showHowToPlayModal();
+      }
+    } catch {
+      // Ignore storage failures.
+    }
   }
 
   public showCharacterSelect(): void {
@@ -230,6 +239,11 @@ export class TitleScreen {
         </div>
         <div class="guide-content">
           <div class="guide-section">
+            <h3>🎯 Your Goal</h3>
+            <p>Descend the 20-floor dungeon, grow stronger through combat and Fate Grants, and defeat the <strong>Abyssal Overlord</strong> on Floor 20. Reach the glowing stairs on each floor to descend. If your HP reaches zero, the run ends.</p>
+          </div>
+
+          <div class="guide-section">
             <h3>🕯️ Darkness & Dynamic Light</h3>
             <p>Subterranean floors are shrouded in pitch darkness. You only see tiles illuminated by equipped <strong>torches</strong> in your off-hand, ambient sconces, or class <strong>Light spells</strong>. Lurking monsters remain hidden in shadows!</p>
           </div>
@@ -248,8 +262,8 @@ export class TitleScreen {
           </div>
 
           <div class="guide-section">
-            <h3>🌟 Fate Grant Roguelike Draft</h3>
-            <p>Start with zero inventory! At Level 1 and at every level up, the Fate Grant presents 5 random cards tailored to your vocation. Select <strong>1 or 2 cards</strong> to build your loadout with weapons, spells, relics, and armor!</p>
+            <h3>⚔️ Starting Arsenal & Fate Grant</h3>
+            <p>When you start Level 1, your vocation's <strong>primary weapon</strong> and <strong>one random extra weapon</strong> are auto-granted — no choice required. After that, the Fate Grant presents 5 random cards at Level 1 and every level-up: select <strong>1 or 2</strong> to build your loadout with spells, weapons, relics, and armor.</p>
           </div>
         </div>
         <div class="modal-back-action">
@@ -260,6 +274,11 @@ export class TitleScreen {
 
     document.getElementById('btn-guide-back')?.addEventListener('click', () => {
       soundFX.playClick();
+      try {
+        window.localStorage.setItem('lokarta.howToPlaySeen', '1');
+      } catch {
+        // Ignore storage failures.
+      }
       this.show();
     });
   }

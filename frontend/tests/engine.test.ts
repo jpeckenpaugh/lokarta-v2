@@ -456,6 +456,29 @@ describe('Frontend Engine Test Suite - Stage 07', () => {
       expect(fighterPlayer.action_bar[0]).not.toBeNull();
       expect(fighterPlayer.action_bar[1]).not.toBeNull();
     });
+
+    it('auto-grants the primary weapon plus one random weapon at Level 1', () => {
+      for (const player of [magicianPlayer, archerPlayer, fighterPlayer, paladinPlayer]) {
+        const result = FateGrantSystem.grantStarterWeapons(player, gridMap, () => 0.5);
+        expect(result.skipped).toBe(false);
+        expect(result.primary?.item.type).toBe('weapon');
+        expect(result.secondary?.item.type).toBe('weapon');
+        expect(result.primary?.id).not.toBe(result.secondary?.id);
+
+        const weapons = player.action_bar.filter(item => item?.type === 'weapon');
+        expect(weapons.length).toBe(2);
+      }
+    });
+
+    it('does not auto-grant another pair when a weapon is already carried', () => {
+      FateGrantSystem.grantStarterWeapons(fighterPlayer, gridMap, () => 0.25);
+      const before = fighterPlayer.action_bar.filter(item => item?.type === 'weapon').length;
+      const second = FateGrantSystem.grantStarterWeapons(fighterPlayer, gridMap, () => 0.75);
+      const after = fighterPlayer.action_bar.filter(item => item?.type === 'weapon').length;
+
+      expect(second.skipped).toBe(true);
+      expect(after).toBe(before);
+    });
   });
 
   describe('6. GridMap & Lighting System', () => {

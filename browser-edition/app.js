@@ -681,6 +681,7 @@ export class LokartaApp {
     this.forgePack = null;
     this.forgeLevel = null;
     this.titleSavedPlayer = null;
+    this.hasSeenGuideThisSession = false;
 
     this.tickTimer = null;
     this.animFrameId = null;
@@ -775,6 +776,7 @@ export class LokartaApp {
         <div class="title-menu-actions">
           ${continueBtnHtml}
           <button class="title-btn new-game-btn" id="title-btn-new-game">🕯️ NEW EXPEDITION</button>
+          <button class="title-btn title-guide-btn" id="title-btn-howto">📖 HOW TO PLAY</button>
           <button class="title-btn title-forge-btn" id="title-btn-forge">⚒️ LOKARTA FORGE</button>
         </div>
         <div class="title-footer">Browser Edition v2.3 • 10 Action Slots • Fate Grant Draft • 10-Tile FOV • Forge</div>
@@ -793,6 +795,11 @@ export class LokartaApp {
       this.showCharacterSelectModal();
     });
 
+    document.getElementById('title-btn-howto')?.addEventListener('click', () => {
+      soundFX.playClick();
+      this.showGuideModal({ fromTitle: true });
+    });
+
     document.getElementById('title-btn-forge')?.addEventListener('click', async () => {
       soundFX.playClick();
       this.stopGameLoop();
@@ -803,6 +810,19 @@ export class LokartaApp {
         this.logCombat(`Forge failed to open: ${err.message || err}`, 'warning');
       }
     });
+
+    // First-run onboarding: show the walkthrough once, then remember it.
+    let hasSeenGuide = false;
+    try {
+      hasSeenGuide = Boolean(window.localStorage.getItem('lokarta.howToPlaySeen'));
+    } catch {
+      hasSeenGuide = false;
+    }
+    if (hasSeenGuide) this.hasSeenGuideThisSession = true;
+    if (!hasSeenGuide && !this.hasSeenGuideThisSession) {
+      this.hasSeenGuideThisSession = true;
+      this.showGuideModal({ fromTitle: true, firstRun: true });
+    }
   }
 
   closeForge() {
@@ -815,7 +835,10 @@ export class LokartaApp {
    */
   ensureForgePlayerLoadout(player) {
     if (!player) return player;
-    if (Array.isArray(player.action_bar) && player.action_bar.some(Boolean)) return player;
+    if (Array.isArray(player.action_bar) && player.action_bar.some(Boolean)) {
+      FateGrantSystem.grantStarterWeapons(player);
+      return player;
+    }
 
     const vocation = player.vocation || 'magician';
     const cards = FateGrantSystem.CARD_DATABASE.filter(card => card.vocationAffinity === vocation);
@@ -828,6 +851,7 @@ export class LokartaApp {
     items.forEach((item, index) => {
       if (index < player.action_bar.length) player.action_bar[index] = item;
     });
+    FateGrantSystem.grantStarterWeapons(player);
     return player;
   }
 
@@ -947,51 +971,67 @@ export class LokartaApp {
     });
   }
 
-  showGuideModal() {
+  showGuideModal({ fromTitle = false, firstRun = false } = {}) {
     this.modalOverlayEl.classList.remove('hidden');
     this.modalOverlayEl.innerHTML = `
       <div class="guide-modal">
         <div class="modal-header">
-          <h2>SURVIVAL GUIDE & CONTROLS</h2>
-          <div class="subtitle">Subterranean Mechanics of Lokarta</div>
+          <h2>HOW TO PLAY LOKARTA</h2>
+          <div class="subtitle">${firstRun ? 'Welcome, delver — start here' : 'Survival, controls & the point of the game'}</div>
         </div>
         <div class="guide-content">
           <div class="guide-section">
-            <h3>Movement & Floor Interaction</h3>
+            <h3>🎯 Your Goal</h3>
+            <p>Descend the 20-floor dungeon, grow stronger through combat and Fate Grants, and defeat the <strong>Abyssal Overlord</strong> on Floor 20. Reach the glowing stairs on each floor to descend. If your HP reaches zero, the run ends.</p>
+          </div>
+          <div class="guide-section">
+            <h3>🕯️ Light & Exploration</h3>
+            <p>The crypt is pitch black. You only see tiles lit by your torch, wall sconces, or Light spells. Monsters and hazards stay hidden until they enter the light. Use light to scout safely, but remember that light also wakes enemies.</p>
+          </div>
+          <div class="guide-section">
+            <h3>🎮 Controls</h3>
             <ul class="guide-list">
-              <li><code>W</code>, <code>A</code>, <code>S</code>, <code>D</code> / Arrow Keys: Move character in 4 directions.</li>
-              <li><strong>Walkover Auto-Loot:</strong> Step on any item tile to immediately collect it into lowest empty Action Slot or Backpack.</li>
-              <li><strong>Left-Click Floor Tile:</strong> Target enemies or inspect/loot items directly.</li>
+              <li><code>W</code> <code>A</code> <code>S</code> <code>D</code> / Arrow Keys: move one tile.</li>
+              <li><code>1</code>–<code>9</code>, <code>0</code>: trigger the matching Action Slot.</li>
+              <li><strong>Tap</strong> (&lt;250ms): normal attack, spell, or item use.</li>
+              <li><strong>Hold</strong> (≥250ms): charge an overcharged attack / effect.</li>
+              <li><strong>Double-Tap</strong> (&lt;300ms): combo or rapid utility action.</li>
+              <li><strong>Left-click</strong> the canvas: target an enemy or loot an adjacent item.</li>
+              <li><strong>Walkover</strong>: step onto an item to auto-loot it.</li>
             </ul>
           </div>
           <div class="guide-section">
-            <h3>10 Modular Action Slots (Keys 1-9, 0)</h3>
-            <ul class="guide-list">
-              <li>Keys <code>1</code> to <code>9</code>, <code>0</code>: Execute items, spells, and weapons in the corresponding slot.</li>
-              <li><strong>Multi-Modal Input:</strong> Tap (&lt;250ms), Hold/Charge (&ge;250ms), Double-Tap (&lt;300ms).</li>
-              <li><strong>Weapons in Action Slots:</strong> Pressing weapon hotkey attacks targeted/in-range enemy.</li>
-              <li><strong>2.5x Class Mastery:</strong> Using native vocation equipment/spells grants 2.5x damage/healing multiplier!</li>
-            </ul>
+            <h3>⚔️ Combat & Starting Arsenal</h3>
+            <p>Your vocation's primary weapon and one random extra weapon are <strong>auto-granted</strong> when you start Level 1 — no draft choice needed. Slot weapons and spells into your Action Bar, then press their keys while near or facing an enemy. Use potions, torches, and class abilities to survive.</p>
           </div>
           <div class="guide-section">
-            <h3>Fate Grant Roguelike Draft</h3>
-            <p>At Level 1 and every Level-Up, draft 1–2 cards from 5 randomly offered spells, weapons, and relics to power up your hero.</p>
+            <h3>🌟 Loot & the Fate Grant</h3>
+            <p>Walk over dropped items to collect them. At Level 1 and every level-up, the <strong>Fate Grant</strong> offers 5 cards; choose 1–2 to build your loadout. Native-vocation equipment and spells gain a <strong>2.5× class mastery</strong> bonus.</p>
           </div>
           <div class="guide-section">
-            <h3>Lokarta Forge</h3>
-            <p>Open the Forge from the title screen to generate packs, paint custom enemy sprites, preview 40×40 levels, and launch them. Forge runs are transient and never overwrite campaign saves.</p>
+            <h3>⚒️ Lokarta Forge</h3>
+            <p>From the title screen, open the Forge to generate packs, paint custom enemies, preview levels, and launch custom runs. Forge runs are transient and never overwrite your campaign save.</p>
           </div>
         </div>
         <div class="modal-back-action">
-          <button class="action-btn" id="btn-close-guide">Back to Dungeon</button>
+          <button class="action-btn" id="btn-close-guide">${fromTitle ? (firstRun ? 'Begin Your Descent' : 'Return to Title') : 'Back to Dungeon'}</button>
         </div>
       </div>
     `;
 
     document.getElementById('btn-close-guide')?.addEventListener('click', () => {
       soundFX.playClick();
-      this.modalOverlayEl.classList.add('hidden');
-      this.modalOverlayEl.innerHTML = '';
+      try {
+        window.localStorage.setItem('lokarta.howToPlaySeen', '1');
+      } catch {
+        // Ignore storage failures; the walkthrough will simply show again.
+      }
+      if (fromTitle) {
+        this.showTitleScreen(this.titleSavedPlayer);
+      } else {
+        this.modalOverlayEl.classList.add('hidden');
+        this.modalOverlayEl.innerHTML = '';
+      }
     });
   }
 
@@ -1000,8 +1040,12 @@ export class LokartaApp {
       const data = await this.gameClient.newGame(vocation);
       this.player = data.player;
       this.applyDungeonData(data.floor);
+      const starterWeapons = FateGrantSystem.grantStarterWeapons(this.player, { gridMap: this.gridMap });
       this.clearCombatLog();
       this.logCombat(`Welcome to Lokarta, brave ${(this.player.vocation || 'magician').toUpperCase()}!`, 'victory');
+      if (starterWeapons.primary) {
+        this.logCombat(`Starting arsenal: ${starterWeapons.primary.name} + ${starterWeapons.secondary?.name || 'no secondary weapon'} (auto-granted).`, 'loot');
+      }
       this.logCombat('Fate calls upon you: Draft your starter cards.', 'spell');
 
       this.startGameLoop();

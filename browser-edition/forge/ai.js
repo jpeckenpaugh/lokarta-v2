@@ -206,11 +206,14 @@ export function coerceAIPack(raw, { seed, theme, difficulty } = {}) {
   return pack;
 }
 
-function isDefaultOpenAIEndpoint(baseUrl) {
+function isHostedProviderEndpoint(baseUrl) {
   if (!baseUrl) return false;
   try {
     const hostname = new URL(baseUrl).hostname.toLowerCase();
-    return hostname === 'openai.com' || hostname.endsWith('.openai.com');
+    return hostname === 'openai.com'
+      || hostname.endsWith('.openai.com')
+      || hostname === 'opencode.ai'
+      || hostname.endsWith('.opencode.ai');
   } catch {
     return false;
   }
@@ -221,9 +224,9 @@ function isDefaultOpenAIEndpoint(baseUrl) {
  * non-browser hosts can inject a compatible mock.
  *
  * An OpenAI-compatible endpoint counts as configured only when it has a base
- * URL + model AND either an API key or a non-default (keyless local) base URL.
- * This stops the default OpenAI settings from attempting an unauthenticated
- * request in `auto` mode.
+ * URL + model AND either an API key or a keyless local endpoint. Hosted
+ * providers (OpenAI, OpenCode.ai) always require a key, so default settings do
+ * not trigger an unauthenticated request in `auto` mode.
  */
 export function detectProviders(settings = {}) {
   const root = typeof globalThis !== 'undefined' ? globalThis : {};
@@ -234,7 +237,7 @@ export function detectProviders(settings = {}) {
   const api = normalizeApiSettings(settings);
   const hasCoreConfig = Boolean(api.baseUrl && api.model);
   const hasKey = Boolean(api.apiKey.trim());
-  const keylessAllowed = hasCoreConfig && !isDefaultOpenAIEndpoint(api.baseUrl);
+  const keylessAllowed = hasCoreConfig && !isHostedProviderEndpoint(api.baseUrl);
   const apiConfigured = hasCoreConfig && (hasKey || keylessAllowed);
   return {
     prompt: Boolean(promptProvider && typeof promptProvider.create === 'function'),
@@ -378,7 +381,7 @@ export async function generatePackWithAI(options = {}) {
   if (mode === 'api' && !providers.api) {
     return localResult(context, {
       fellBack: true,
-      status: 'OpenAI-compatible endpoint is not configured; generated locally instead.',
+      status: 'OpenCode.ai / OpenAI-compatible endpoint is not configured (API key missing); generated locally instead.',
     });
   }
 
@@ -411,11 +414,11 @@ export async function generatePackWithAI(options = {}) {
       const pack = coerceAIPack(raw, context);
       return {
         pack,
-        provider: provider === 'prompt' ? 'Browser Prompt API' : `OpenAI-compatible (${providers.apiSettings.model})`,
+        provider: provider === 'prompt' ? 'Browser Prompt API' : `OpenCode.ai / OpenAI-compatible (${providers.apiSettings.model})`,
         mode,
         status: provider === 'prompt'
           ? 'Generated with the browser Prompt API and validated locally.'
-          : 'Generated with the configured OpenAI-compatible endpoint and validated locally.',
+          : 'Generated with the configured OpenCode.ai / OpenAI-compatible endpoint and validated locally.',
         fellBack: false,
         warnings: [],
         seed: context.seed,

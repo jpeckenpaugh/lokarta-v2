@@ -185,8 +185,15 @@ export class GameEngine {
       // 4. Start engine loops
       this.start();
 
-      // 5. Trigger Level 1 Fate Grant for fresh runs
+      // 5. Auto-grant starter weapons, then trigger the Level 1 Fate Grant
       if (!isContinue && this.player.level === 1) {
+        const starter = FateGrantSystem.grantStarterWeapons(this.player, this.gridMap);
+        if (starter.primary) {
+          this.combatLogUI.log(
+            `Starting arsenal: ${starter.primary.name} + ${starter.secondary?.name || 'no secondary weapon'} (auto-granted).`,
+            'loot'
+          );
+        }
         this.triggerFateDraft(false);
       }
     } catch (err) {

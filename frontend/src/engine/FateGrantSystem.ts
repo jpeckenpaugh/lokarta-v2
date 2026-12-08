@@ -5,6 +5,15 @@ import { GridMap } from './GridMap';
 import { Item } from '../types/item';
 
 export class FateGrantSystem {
+  // Auto-granted on a fresh Level 1 run (not a draft choice): the vocation's
+  // primary weapon plus one random additional weapon.
+  public static readonly PRIMARY_WEAPON_BY_VOCATION: Record<VocationType, string> = {
+    magician: 'card_apprentice_wand',
+    archer: 'card_composite_bow',
+    fighter: 'card_broadsword',
+    paladin: 'card_radiant_warhammer',
+  };
+
   private static CARD_DATABASE: FateCard[] = [
     // Magician Cards
     {
@@ -437,6 +446,67 @@ export class FateGrantSystem {
     },
   ];
 
+  /**
+   * Auto-grant the vocation's primary weapon and one random additional weapon.
+   * Called once at the start of a fresh Level 1 run; no draft choice involved.
+   */
+  public static grantStarterWeapons(
+    player: PlayerEntity,
+    gridMap: GridMap | null = null,
+    rng: () => number = Math.random
+  ): {
+    addedToHotbar: string[];
+    addedToBackpack: string[];
+    droppedOnFloor: string[];
+    primary: FateCard | null;
+    secondary: FateCard | null;
+    skipped: boolean;
+  } {
+    const empty = {
+      addedToHotbar: [] as string[],
+      addedToBackpack: [] as string[],
+      droppedOnFloor: [] as string[],
+      primary: null as FateCard | null,
+      secondary: null as FateCard | null,
+      skipped: false,
+    };
+    if (!player) return { ...empty, skipped: true };
+
+    const equippedWeapon = player.paperdoll?.main_hand?.type === 'weapon';
+    const carriedWeapon = [...player.action_bar, ...player.backpack]
+      .some(item => item?.type === 'weapon');
+    if (equippedWeapon || carriedWeapon) {
+      return { ...empty, skipped: true };
+    }
+
+    const primaryId = this.PRIMARY_WEAPON_BY_VOCATION[player.vocation];
+    const primary = this.CARD_DATABASE.find(card =>
+      card.id === primaryId && card.item?.type === 'weapon'
+    ) || this.CARD_DATABASE.find(card =>
+      card.vocationAffinity === player.vocation && card.item?.type === 'weapon'
+    );
+    if (!primary) return { ...empty, skipped: true };
+
+    const otherWeapons = this.CARD_DATABASE.filter(card =>
+      card.item?.type === 'weapon' && card.id !== primary.id
+    );
+    const roll = typeof rng === 'function' ? rng() : Math.random();
+    const index = Math.min(otherWeapons.length - 1, Math.max(0, Math.floor(roll * otherWeapons.length)));
+    const secondary = otherWeapons[index] || null;
+    const granted = [primary, secondary].filter((card): card is FateCard => Boolean(card));
+
+    // gridMap is optional for the common Level 1 path (action bar always has room),
+    // but applyDraftedCards only needs it when inventory is full.
+    const result = this.applyDraftedCards(player, granted, gridMap);
+
+    return {
+      ...result,
+      primary,
+      secondary,
+      skipped: false,
+    };
+  }
+
   public static generateDraftOffer(vocation: VocationType, level = 1): DraftOffer {
     const pool = [...this.CARD_DATABASE];
 
@@ -487,7 +557,7 @@ export class FateGrantSystem {
   public static applyDraftedCards(
     player: PlayerEntity,
     cards: FateCard[],
-    gridMap: GridMap
+    gridMap: GridMap | null = null
   ): { addedToHotbar: string[]; addedToBackpack: string[]; droppedOnFloor: string[] } {
     const result = {
       addedToHotbar: [] as string[],
@@ -545,8 +615,10 @@ export class FateGrantSystem {
       if (placedInBackpack) continue;
 
       // 3. Drop onto floor
-      gridMap.addItem(player.x, player.y, itemToPlace);
-      result.droppedOnFloor.push(itemToPlace.name);
+      if (gridMap) {
+        gridMap.addItem(player.x, player.y, itemToPlace);
+        result.droppedOnFloor.push(itemToPlace.name);
+      }
     }
 
     return result;

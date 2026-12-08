@@ -180,12 +180,24 @@ describe('Pack import/export round-trip', () => {
 });
 
 describe('Forge AI adapter', () => {
-  it('does not treat default OpenAI settings with an empty key as configured', () => {
+  it('defaults to OpenCode.ai with a free model and no key configured', () => {
+    assert.equal(DEFAULT_FORGE_SETTINGS.api.baseUrl, 'https://opencode.ai/inference/openai/v1');
+    assert.equal(DEFAULT_FORGE_SETTINGS.api.model, 'deepseek-v4.1-flash-free');
     const providers = detectProviders(DEFAULT_FORGE_SETTINGS);
     assert.equal(providers.api, false);
   });
 
-  it('allows keyless non-OpenAI/local OpenAI-compatible endpoints', () => {
+  it('treats OpenCode.ai as configured once an API key is present', () => {
+    const providers = detectProviders({
+      api: {
+        ...DEFAULT_FORGE_SETTINGS.api,
+        apiKey: 'opencode-test-key',
+      },
+    });
+    assert.equal(providers.api, true);
+  });
+
+  it('allows keyless local OpenAI-compatible endpoints', () => {
     const providers = detectProviders({
       api: {
         baseUrl: 'http://localhost:11434/v1',
@@ -196,7 +208,7 @@ describe('Forge AI adapter', () => {
     assert.equal(providers.api, true);
   });
 
-  it('does not call fetch in auto mode with default OpenAI settings and falls back locally', async () => {
+  it('does not call fetch in auto mode with default hosted settings and falls back locally', async () => {
     let fetchCalls = 0;
     const result = await generatePackWithAI({
       mode: 'auto',

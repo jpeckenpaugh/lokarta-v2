@@ -40,6 +40,22 @@ const TABS = [
 const THEME_KEYS = Object.keys(THEME_PRESETS);
 const PAINTER_DISPLAY_SIZE = 320;
 
+// Free OpenCode.ai models available via the OpenAI-compatible Console endpoint.
+// Promotional free models can change; the text input still accepts any model id.
+const OPENCODE_FREE_MODELS = [
+  'deepseek-v4.1-flash-free',
+  'big-pickle',
+  'mimo-v2.6-flash-free',
+  'nemotron-3.5-lightning-free',
+  'nemotron-3.5-super-vl-free',
+  'tidepool-alpha-free',
+  'seaglass-alpha-free',
+  'iceman-free',
+  'flint-40b-free',
+  'hy4-flash-free',
+  'tinsel-alpha-free',
+];
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -297,15 +313,18 @@ export class ForgeUI {
             <summary>AI provider settings (stored only in this browser)</summary>
             <div class="forge-provider-status">
               <span class="forge-dot ${providers.prompt ? 'ok' : 'off'}"></span> Browser Prompt API: ${providers.prompt ? 'available' : 'not detected'}
-              <span class="forge-dot ${providers.api ? 'ok' : 'off'}"></span> OpenAI-compatible: ${providers.api ? 'configured' : 'not configured'}
+              <span class="forge-dot ${providers.api ? 'ok' : 'off'}"></span> OpenCode.ai / OpenAI-compatible: ${providers.api ? 'configured' : 'not configured'}
             </div>
-            <label class="forge-full">Base URL<input id="forge-api-base" type="text" value="${escapeHtml(this.settings.api.baseUrl)}" placeholder="https://api.openai.com/v1"></label>
+            <datalist id="forge-free-models">
+              ${OPENCODE_FREE_MODELS.map(model => `<option value="${escapeHtml(model)}"></option>`).join('')}
+            </datalist>
+            <label class="forge-full">Base URL<input id="forge-api-base" type="text" value="${escapeHtml(this.settings.api.baseUrl)}" placeholder="https://opencode.ai/inference/openai/v1"></label>
             <div class="forge-field-row">
-              <label>Model<input id="forge-api-model" type="text" value="${escapeHtml(this.settings.api.model)}" placeholder="gpt-4o-mini"></label>
-              <label>API key<input id="forge-api-key" type="password" value="${escapeHtml(this.settings.api.apiKey)}" autocomplete="off" placeholder="sk-..."></label>
+              <label>Model<input id="forge-api-model" type="text" list="forge-free-models" value="${escapeHtml(this.settings.api.model)}" placeholder="deepseek-v4.1-flash-free"></label>
+              <label>API key<input id="forge-api-key" type="password" value="${escapeHtml(this.settings.api.apiKey)}" autocomplete="off" placeholder="OpenCode Console API key"></label>
             </div>
-            <p class="forge-hint">Keys are never committed. They stay in this browser's localStorage (<code>lokarta.forge.settings</code>). CORS depends on the endpoint.</p>
-            <p class="forge-hint">Keyless local OpenAI-compatible servers are supported when the base URL is not <code>api.openai.com</code>. The default OpenAI endpoint requires an API key; without one, <code>auto</code> skips the API and uses the local generator.</p>
+            <p class="forge-hint">Defaults to OpenCode.ai (OpenCode Zen) with a currently free model. Get a key at <code>opencode.ai/console</code>; the key is stored only in this browser's localStorage (<code>lokarta.forge.settings</code>).</p>
+            <p class="forge-hint">Free models are promotional and may change. Keyless local OpenAI-compatible servers are also supported; without a key for a hosted provider, <code>auto</code> uses the local generator.</p>
           </details>
           <div class="forge-form-actions">
             <button class="forge-btn primary" id="forge-generate-btn" type="submit" ${this.busy ? 'disabled' : ''}>${this.busy ? '⏳ Generating…' : '⚡ Generate Pack'}</button>

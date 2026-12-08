@@ -1869,6 +1869,15 @@ export class InventorySystem {
 // ============================================================================
 
 export class FateGrantSystem {
+  // Every new level-1 run auto-grants the vocation's primary weapon plus one
+  // random additional weapon. These are not draft choices.
+  static PRIMARY_WEAPON_BY_VOCATION = {
+    magician: 'card_apprentice_wand',
+    archer: 'card_composite_bow',
+    fighter: 'card_broadsword',
+    paladin: 'card_radiant_warhammer',
+  };
+
   static CARD_DATABASE = [
     // Magician Cards
     {
@@ -2338,6 +2347,54 @@ export class FateGrantSystem {
     return {
       cards: chosenCards.slice(0, 5),
       requiredSelections: { min: 1, max: 2 },
+    };
+  }
+
+  /**
+   * Auto-grant the vocation's primary weapon and one random additional weapon.
+   * Called once when a fresh Level 1 run begins; no draft choice is involved.
+   * Returns the placement result plus the two cards that were granted.
+   */
+  static grantStarterWeapons(player, { gridMap = null, rng = Math.random } = {}) {
+    const emptyResult = {
+      addedToHotbar: [],
+      addedToBackpack: [],
+      droppedOnFloor: [],
+      primary: null,
+      secondary: null,
+      skipped: false,
+    };
+    if (!player) return { ...emptyResult, skipped: true };
+
+    const equippedWeapon = player.paperdoll?.main_hand?.type === 'weapon';
+    const carriedWeapon = [...(player.action_bar || []), ...(player.backpack || [])]
+      .some(item => item?.type === 'weapon');
+    if (equippedWeapon || carriedWeapon) {
+      return { ...emptyResult, skipped: true };
+    }
+
+    const primaryId = FateGrantSystem.PRIMARY_WEAPON_BY_VOCATION[player.vocation];
+    const primary = FateGrantSystem.CARD_DATABASE.find(card =>
+      card.id === primaryId && card.item?.type === 'weapon'
+    ) || FateGrantSystem.CARD_DATABASE.find(card =>
+      card.vocationAffinity === player.vocation && card.item?.type === 'weapon'
+    );
+    if (!primary) return { ...emptyResult, skipped: true };
+
+    const otherWeapons = FateGrantSystem.CARD_DATABASE.filter(card =>
+      card.item?.type === 'weapon' && card.id !== primary.id
+    );
+    const roll = typeof rng === 'function' ? rng() : Math.random();
+    const index = Math.min(otherWeapons.length - 1, Math.max(0, Math.floor(roll * otherWeapons.length)));
+    const secondary = otherWeapons[index] || null;
+
+    const granted = [primary, secondary].filter(Boolean);
+    const result = FateGrantSystem.applyDraftedCards(player, granted, gridMap);
+    return {
+      ...result,
+      primary,
+      secondary,
+      skipped: false,
     };
   }
 

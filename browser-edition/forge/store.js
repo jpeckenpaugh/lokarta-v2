@@ -103,8 +103,10 @@ export const DEFAULT_FORGE_SETTINGS = {
   seed: '',
   prompt: '',
   api: {
-    baseUrl: 'https://api.openai.com/v1',
-    model: 'gpt-4o-mini',
+    // OpenCode.ai (OpenCode Zen) exposes an OpenAI-compatible endpoint.
+    // deepseek-v4.1-flash-free is one of the currently free chat models.
+    baseUrl: 'https://opencode.ai/inference/openai/v1',
+    model: 'deepseek-v4.1-flash-free',
     apiKey: '',
   },
 };
