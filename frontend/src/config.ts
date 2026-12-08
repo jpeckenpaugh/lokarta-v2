@@ -3,7 +3,7 @@ export const CONFIG = {
   MAP_WIDTH: 40,
   MAP_HEIGHT: 40,
   TICK_INTERVAL_MS: 100, // 10 Hz fixed simulation tick
-  API_BASE_URL: '/api',
+  API_BASE_URL: import.meta.env.VITE_API_BASE_URL || '/api',
 
   // Gesture Engine Timing Thresholds
   TAP_MAX_MS: 250, // Release < 250ms = Tap

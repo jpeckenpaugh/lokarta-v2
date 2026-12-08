@@ -3,7 +3,16 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BROWSER_DIR="$SCRIPT_DIR/browser-edition"
-PORT="${PORT:-3000}"
+
+# Load local overrides if present. LOKARTA_BROWSER_PORT takes precedence over
+# the legacy PORT variable, and both default to 3000.
+if [ -f "$SCRIPT_DIR/.env" ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . "$SCRIPT_DIR/.env"
+    set +a
+fi
+PORT="${LOKARTA_BROWSER_PORT:-${PORT:-3000}}"
 
 if [ ! -d "$BROWSER_DIR" ]; then
     echo "[-] Error: browser-edition directory not found at $BROWSER_DIR"
