@@ -206,9 +206,24 @@ export function coerceAIPack(raw, { seed, theme, difficulty } = {}) {
   return pack;
 }
 
+function isDefaultOpenAIEndpoint(baseUrl) {
+  if (!baseUrl) return false;
+  try {
+    const hostname = new URL(baseUrl).hostname.toLowerCase();
+    return hostname === 'openai.com' || hostname.endsWith('.openai.com');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Detect available AI providers. `settings.promptProvider` exists so tests and
  * non-browser hosts can inject a compatible mock.
+ *
+ * An OpenAI-compatible endpoint counts as configured only when it has a base
+ * URL + model AND either an API key or a non-default (keyless local) base URL.
+ * This stops the default OpenAI settings from attempting an unauthenticated
+ * request in `auto` mode.
  */
 export function detectProviders(settings = {}) {
   const root = typeof globalThis !== 'undefined' ? globalThis : {};
@@ -217,10 +232,14 @@ export function detectProviders(settings = {}) {
     || root.window?.ai?.languageModel
     || null;
   const api = normalizeApiSettings(settings);
+  const hasCoreConfig = Boolean(api.baseUrl && api.model);
+  const hasKey = Boolean(api.apiKey.trim());
+  const keylessAllowed = hasCoreConfig && !isDefaultOpenAIEndpoint(api.baseUrl);
+  const apiConfigured = hasCoreConfig && (hasKey || keylessAllowed);
   return {
     prompt: Boolean(promptProvider && typeof promptProvider.create === 'function'),
     promptProvider,
-    api: Boolean(api.baseUrl && api.model),
+    api: apiConfigured,
     apiSettings: api,
   };
 }

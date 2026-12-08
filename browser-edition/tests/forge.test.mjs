@@ -18,9 +18,11 @@ import { generateLocalPack } from '../forge/generator.js';
 import {
   buildAIPrompt,
   coerceAIPack,
+  detectProviders,
   extractFirstJsonObject,
   generatePackWithAI,
 } from '../forge/ai.js';
+import { DEFAULT_FORGE_SETTINGS } from '../forge/store.js';
 import { PixelCanvas, hexToRgba } from '../forge/painter.js';
 import {
   buildPlayableFloor,
@@ -178,6 +180,43 @@ describe('Pack import/export round-trip', () => {
 });
 
 describe('Forge AI adapter', () => {
+  it('does not treat default OpenAI settings with an empty key as configured', () => {
+    const providers = detectProviders(DEFAULT_FORGE_SETTINGS);
+    assert.equal(providers.api, false);
+  });
+
+  it('allows keyless non-OpenAI/local OpenAI-compatible endpoints', () => {
+    const providers = detectProviders({
+      api: {
+        baseUrl: 'http://localhost:11434/v1',
+        model: 'local-model',
+        apiKey: '',
+      },
+    });
+    assert.equal(providers.api, true);
+  });
+
+  it('does not call fetch in auto mode with default OpenAI settings and falls back locally', async () => {
+    let fetchCalls = 0;
+    const result = await generatePackWithAI({
+      mode: 'auto',
+      theme: 'ember_crypt',
+      difficulty: 2,
+      seed: 123,
+      settings: {
+        ...DEFAULT_FORGE_SETTINGS,
+        fetch: async () => {
+          fetchCalls++;
+          throw new Error('fetch should not be called without an API key');
+        },
+      },
+    });
+    assert.equal(fetchCalls, 0);
+    assert.equal(result.provider, 'local');
+    assert.equal(result.fellBack, true);
+    assert.equal(validatePack(result.pack).valid, true);
+  });
+
   it('extracts the first JSON object from prose and code fences', () => {
     const extracted = extractFirstJsonObject('Here is the pack:\n```json\n{"schema":"x","nested":{"a":1}}\n```\nThanks!');
     assert.deepEqual(extracted, { schema: 'x', nested: { a: 1 } });

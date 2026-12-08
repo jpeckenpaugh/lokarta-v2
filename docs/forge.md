@@ -61,7 +61,7 @@ Packs are JSON objects with `"schema": "lokarta.forge.pack/v1"`:
       "name": "Ember Crypt - Level 1",
       "floorNumber": 1,
       "seed": 1118,
-      "tiles": "[[0,1,… 40x40 integer matrix]]",
+      "tiles": [[0, 1, "… 40x40 integer matrix"]],
       "spawn": { "x": 2, "y": 2 },
       "exit": { "x": 35, "y": 35 },
       "placements": [{ "enemyId": "enemy-1101-1", "x": 17, "y": 5 }]
@@ -69,6 +69,8 @@ Packs are JSON objects with `"schema": "lokarta.forge.pack/v1"`:
   ]
 }
 ```
+
+The `tiles` value above is abbreviated for readability. In a real pack it is an actual 40×40 nested integer array (not a JSON string).
 
 Tile ids: `0` floor, `1` wall, `2` stairs, `3` door.
 

@@ -305,6 +305,7 @@ export class ForgeUI {
               <label>API key<input id="forge-api-key" type="password" value="${escapeHtml(this.settings.api.apiKey)}" autocomplete="off" placeholder="sk-..."></label>
             </div>
             <p class="forge-hint">Keys are never committed. They stay in this browser's localStorage (<code>lokarta.forge.settings</code>). CORS depends on the endpoint.</p>
+            <p class="forge-hint">Keyless local OpenAI-compatible servers are supported when the base URL is not <code>api.openai.com</code>. The default OpenAI endpoint requires an API key; without one, <code>auto</code> skips the API and uses the local generator.</p>
           </details>
           <div class="forge-form-actions">
             <button class="forge-btn primary" id="forge-generate-btn" type="submit" ${this.busy ? 'disabled' : ''}>${this.busy ? '⏳ Generating…' : '⚡ Generate Pack'}</button>
