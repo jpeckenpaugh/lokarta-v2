@@ -37,7 +37,7 @@ test-frontend:
 	$(NPM) --prefix frontend test
 
 test-browser:
-	node --test browser-edition/tests/engine.test.mjs
+	node --test browser-edition/tests/engine.test.mjs browser-edition/tests/forge.test.mjs
 
 build:
 	$(NPM) --prefix frontend run build

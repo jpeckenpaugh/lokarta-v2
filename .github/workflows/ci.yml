@@ -91,7 +91,8 @@ jobs:
             --test-reporter-destination=stdout \
             --test-reporter=junit \
             --test-reporter-destination=reports/browser.xml \
-            browser-edition/tests/engine.test.mjs
+            browser-edition/tests/engine.test.mjs \
+            browser-edition/tests/forge.test.mjs
 
       - name: Upload JUnit report
         if: always()

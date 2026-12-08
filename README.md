@@ -219,9 +219,10 @@ A comprehensive verification pass was conducted across the completed stack (`bac
 - **Backend Pytest Suite:** **8/8 tests passed** (Health checks, 4-vocation zero-inventory seeding, 40×40 dungeon matrix delivery, 10-slot action bar persistence, 4-slot paperdoll storage, level/XP progression, and floor clearance sync).
 - **Frontend Vitest Suite:** **20/20 tests passed** (Grid collision, LOS wall occlusion, dynamic light radii, multi-modal gesture classification, 4-vocation combat kits, Fate Grant drafting, walkover auto-loot, and state synchronization).
 - **Browser Edition Node Test Suite:** **25/25 tests passed** (Floors 1–20 generation, grid bounds, lighting/LOS, progression, combat, inventory, Fate Grant, gestures, and worker protocol).
+- **Forge Node Test Suite:** **23/23 tests passed** (Pack schema/validation, deterministic generation, AI response extraction and fallback, painter PNG export, playable floor building, and custom-sprite fallback).
 - **Production Asset Compilation:** **0 TypeScript or Vite bundling errors**.
 
-Combined suite: **53 tests passing** (8 pytest + 20 vitest + 25 node:test).
+Combined suite: **76 tests passing** (8 pytest + 20 vitest + 25 browser-engine node:test + 23 Forge node:test).
 
 ```text
 ============================= Backend Test Suite (pytest) =============================
@@ -273,6 +274,9 @@ npm --prefix frontend test
 
 # Browser edition node:test suite
 node --test browser-edition/tests/engine.test.mjs
+
+# Lokarta Forge node:test suite
+node --test browser-edition/tests/forge.test.mjs
 
 # Frontend production build
 npm --prefix frontend run build
