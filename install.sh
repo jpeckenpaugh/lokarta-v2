@@ -6,24 +6,22 @@ cd "$SCRIPT_DIR"
 
 echo "=== [Lokarta Setup] Initializing Development Environment ==="
 
-# 1. Detect Python 3 runtime
+# 1. Locate the Python 3.12 runtime
 PYTHON_BIN=""
-for candidate in python3.11 python3.12 python3.13 python3.14 python3; do
+for candidate in python3.12 python3; do
     if command -v "$candidate" >/dev/null 2>&1; then
-        # Check that candidate version is at least Python 3.9
         ver=$("$candidate" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
-        major=$("$candidate" -c 'import sys; print(sys.version_info.major)')
-        minor=$("$candidate" -c 'import sys; print(sys.version_info.minor)')
-        if [ "$major" -eq 3 ] && [ "$minor" -ge 9 ]; then
+        if [ "$ver" = "3.12" ]; then
             PYTHON_BIN="$candidate"
-            echo "[+] Found compatible Python interpreter: $PYTHON_BIN (Python $ver)"
+            echo "[+] Found required Python interpreter: $PYTHON_BIN (Python $ver)"
             break
         fi
     fi
 done
 
 if [ -z "$PYTHON_BIN" ]; then
-    echo "[-] Error: Python 3.9+ (Python 3.11+ recommended) is required but was not found." >&2
+    echo "[-] Error: Python 3.12 is required but was not found." >&2
+    echo "[i] Install Python 3.12, or set up a 3.12 interpreter named python3.12 on PATH." >&2
     exit 1
 fi
 
@@ -36,29 +34,32 @@ else
     echo "[+] Virtual environment already exists at $VENV_DIR."
 fi
 
-# 3. Install Python Dependencies
-echo "[+] Upgrading pip and installing Python dependencies from requirements.txt..."
+# 3. Install pinned Python dependencies (runtime + test tooling)
+echo "[+] Upgrading pip and installing pinned Python dependencies from requirements-dev.txt..."
 "$VENV_DIR/bin/pip" install --upgrade pip setuptools wheel
-"$VENV_DIR/bin/pip" install -r "$SCRIPT_DIR/requirements.txt"
+"$VENV_DIR/bin/pip" install -r "$SCRIPT_DIR/requirements-dev.txt"
 
-# 4. Check and install Node.js dependencies for Frontend
+# 4. Check and install Node.js dependencies for the frontend
 if command -v npm >/dev/null 2>&1; then
     NODE_VER=$(node -v 2>/dev/null || echo "unknown")
     NPM_VER=$(npm -v 2>/dev/null || echo "unknown")
     echo "[+] Node.js runtime detected: Node $NODE_VER, npm $NPM_VER"
-    
-    if [ -f "$SCRIPT_DIR/frontend/package.json" ]; then
+
+    if [ -f "$SCRIPT_DIR/frontend/package-lock.json" ]; then
+        echo "[+] Installing locked frontend dependencies in ./frontend..."
+        (cd "$SCRIPT_DIR/frontend" && npm ci)
+    elif [ -f "$SCRIPT_DIR/frontend/package.json" ]; then
         echo "[+] Installing frontend dependencies in ./frontend..."
         (cd "$SCRIPT_DIR/frontend" && npm install)
     else
-        echo "[i] Frontend package.json not yet present (will be initialized in Stage 7 Frontend)."
+        echo "[!] Warning: frontend/package.json not found; skipping frontend dependencies."
     fi
 else
-    echo "[!] Warning: Node.js / npm not found in PATH. Node.js v18+ is required for frontend development."
+    echo "[!] Warning: Node.js / npm not found in PATH. Node.js 20+ is required for frontend development."
 fi
 
 # 5. Ensure tmp directory exists
 mkdir -p "$SCRIPT_DIR/tmp"
 
 echo "=== [Lokarta Setup] Environment setup complete! ==="
-echo "Run './run.sh' to start the application."
+echo "Run './run.sh' to start the application, or './run-browser.sh' for the static edition."
