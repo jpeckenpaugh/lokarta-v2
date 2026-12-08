@@ -47,6 +47,25 @@ Or run `docker compose --profile static up --build` from the project root to ser
 
 ---
 
+## ⚒️ Lokarta Forge (Custom Bestiary & Levels)
+
+The static edition includes **Lokarta Forge**, a full-screen bestiary and level designer available from the title screen (**⚒️ LOKARTA FORGE**). It works fully offline and never touches campaign saves.
+
+- **Generate** — pick a theme/difficulty/seed and optionally a prompt. Modes: `local` (deterministic, offline), `auto`, browser `prompt` API, or an OpenAI-compatible `api`. Local and AI fallbacks always produce a validated pack.
+- **Bestiary** — create/edit/delete enemies, set melee/ranged/boss behaviour, stats, and loot tier. Paint a 64×64 sprite with brush/eraser/fill/color/size/undo/clear, or upload a PNG (transparent, center/fit).
+- **Levels** — preview a 40×40 layout, regenerate from a seed, click-place enemies, set spawn/exit, and **Launch in Game**. Custom sprites and display names render in-game; behaviour maps to the existing melee/ranged/boss engine paths so combat, loot, and XP work.
+- **Packs** — load, duplicate, rename, import JSON, export JSON, delete. Three curated packs ship in `browser-edition/forge/packs/`.
+
+Forge data is namespaced under `lokarta.forge.*` in `localStorage`. API keys stay in this browser only and are never committed. See [`docs/forge.md`](../docs/forge.md) for the pack schema, provider setup, painter details, and limitations.
+
+### Forge tests
+
+```bash
+node --test browser-edition/tests/forge.test.mjs
+```
+
+---
+
 ## 🧪 Running Automated Tests
 
 Lokarta Browser Edition features a test suite using Node.js's native test runner (`node:test` and `node:assert/strict`).

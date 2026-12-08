@@ -1,0 +1,7 @@
+{
+  "packs": [
+    "ember-crypt.json",
+    "frozen-catacombs.json",
+    "shadow-vaults.json"
+  ]
+}
