@@ -36,6 +36,25 @@ jobs:
         with:
           path: _site
 
+      # pages/deploy-pages does not retry the artifact lookup. Wait until the
+      # freshly uploaded artifact is visible through the API so a transient
+      # index lag cannot fail the deployment (or produce an ambiguous match).
+      - name: Wait for Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 30); do
+            count=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+              --jq '[.artifacts[] | select(.name == "github-pages")] | length' 2>/dev/null || echo 0)
+            echo "github-pages artifacts visible: ${count:-0} (attempt ${attempt}/30)"
+            if [ "${count:-0}" -eq 1 ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Expected exactly one github-pages artifact; deployment aborted." >&2
+          exit 1
+
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
