@@ -162,6 +162,17 @@ export class GameClient {
   }
 
   /**
+   * Loads a transient custom Forge floor and positions the supplied player at
+   * its spawn. Does not persist over normal campaign data.
+   * @param {object} floor
+   * @param {object} player
+   * @returns {Promise<{ player: object, floor: object }>}
+   */
+  async loadCustomFloor(floor, player) {
+    return this.request('loadCustomFloor', { floor, player });
+  }
+
+  /**
    * Updates sound setting in user profile.
    * @param {boolean} soundEnabled
    * @returns {Promise<{ soundEnabled: boolean }>}

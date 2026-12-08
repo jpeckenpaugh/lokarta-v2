@@ -19,10 +19,28 @@ import {
   createPlayer,
 } from './engine.js';
 import { AudioSystem, soundFX } from './audio.js';
+import { openForge } from './forge/ui.js';
+import { selectMonsterSprite } from './forge/runtime.js';
 
 // ============================================================================
 // Sprite & Canvas Rendering System
 // ============================================================================
+
+const customSpriteCache = new Map();
+
+function getCustomSpriteImage(dataUrl) {
+  if (typeof Image === 'undefined' || !dataUrl) return null;
+  if (customSpriteCache.has(dataUrl)) return customSpriteCache.get(dataUrl);
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = dataUrl;
+  customSpriteCache.set(dataUrl, image);
+  if (customSpriteCache.size > 128) {
+    const oldest = customSpriteCache.keys().next().value;
+    customSpriteCache.delete(oldest);
+  }
+  return image;
+}
 
 class SpriteRenderer {
   static drawTile(ctx, type, screenX, screenY, size = CONFIG.GRID_SIZE) {
@@ -278,74 +296,89 @@ class SpriteRenderer {
     const cx = screenX + size / 2;
     const cy = screenY + size / 2;
 
-    if (monster.type === 'giant_rat') {
-      ctx.fillStyle = '#5a3d28';
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + 2, 8, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
+    let customDrawn = false;
+    const customSprite = selectMonsterSprite(monster);
+    if (customSprite.kind === 'custom') {
+      const image = getCustomSpriteImage(customSprite.dataUrl);
+      if (image && image.complete && image.naturalWidth > 0) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(image, screenX + 1, screenY + 1, size - 2, size - 2);
+        ctx.restore();
+        customDrawn = true;
+      }
+    }
 
-      ctx.fillStyle = '#ff2222';
-      ctx.beginPath();
-      ctx.arc(cx + 4, cy, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (monster.type === 'crypt_skeleton') {
-      ctx.fillStyle = '#dcdde1';
-      ctx.beginPath();
-      ctx.arc(cx, cy - 4, 5, 0, Math.PI * 2);
-      ctx.fill();
+    if (!customDrawn) {
+      if (monster.type === 'giant_rat') {
+        ctx.fillStyle = '#5a3d28';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 2, 8, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.strokeStyle = '#dcdde1';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy + 1);
-      ctx.lineTo(cx, cy + 10);
-      ctx.stroke();
+        ctx.fillStyle = '#ff2222';
+        ctx.beginPath();
+        ctx.arc(cx + 4, cy, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (monster.type === 'crypt_skeleton') {
+        ctx.fillStyle = '#dcdde1';
+        ctx.beginPath();
+        ctx.arc(cx, cy - 4, 5, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.fillStyle = '#00ffff';
-      ctx.beginPath();
-      ctx.arc(cx - 2, cy - 4, 1, 0, Math.PI * 2);
-      ctx.arc(cx + 2, cy - 4, 1, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (monster.type === 'shadow_cultist' || monster.type === 'elite_cultist') {
-      ctx.fillStyle = monster.type === 'elite_cultist' ? '#3b0764' : '#1e1b4b';
-      ctx.beginPath();
-      ctx.moveTo(cx - 7, cy + 12);
-      ctx.lineTo(cx + 7, cy + 12);
-      ctx.lineTo(cx + 4, cy - 4);
-      ctx.lineTo(cx - 4, cy - 4);
-      ctx.closePath();
-      ctx.fill();
+        ctx.strokeStyle = '#dcdde1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + 1);
+        ctx.lineTo(cx, cy + 10);
+        ctx.stroke();
 
-      ctx.fillStyle = monster.type === 'elite_cultist' ? '#6b21a8' : '#312e81';
-      ctx.beginPath();
-      ctx.arc(cx, cy - 6, 6, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.fillStyle = '#00ffff';
+        ctx.beginPath();
+        ctx.arc(cx - 2, cy - 4, 1, 0, Math.PI * 2);
+        ctx.arc(cx + 2, cy - 4, 1, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (monster.type === 'shadow_cultist' || monster.type === 'elite_cultist') {
+        ctx.fillStyle = monster.type === 'elite_cultist' ? '#3b0764' : '#1e1b4b';
+        ctx.beginPath();
+        ctx.moveTo(cx - 7, cy + 12);
+        ctx.lineTo(cx + 7, cy + 12);
+        ctx.lineTo(cx + 4, cy - 4);
+        ctx.lineTo(cx - 4, cy - 4);
+        ctx.closePath();
+        ctx.fill();
 
-      ctx.fillStyle = '#a855f7';
-      ctx.beginPath();
-      ctx.arc(cx - 2, cy - 6, 1.5, 0, Math.PI * 2);
-      ctx.arc(cx + 2, cy - 6, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (monster.type === 'abyssal_overlord' || monster.isBoss) {
-      ctx.fillStyle = '#450a0a';
-      ctx.beginPath();
-      ctx.arc(cx, cy - 4, 12, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.fillStyle = monster.type === 'elite_cultist' ? '#6b21a8' : '#312e81';
+        ctx.beginPath();
+        ctx.arc(cx, cy - 6, 6, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(cx - 8, cy - 12);
-      ctx.lineTo(cx - 12, cy - 18);
-      ctx.moveTo(cx + 8, cy - 12);
-      ctx.lineTo(cx + 12, cy - 18);
-      ctx.stroke();
+        ctx.fillStyle = '#a855f7';
+        ctx.beginPath();
+        ctx.arc(cx - 2, cy - 6, 1.5, 0, Math.PI * 2);
+        ctx.arc(cx + 2, cy - 6, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (monster.type === 'abyssal_overlord' || monster.isBoss) {
+        ctx.fillStyle = '#450a0a';
+        ctx.beginPath();
+        ctx.arc(cx, cy - 4, 12, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(cx - 4, cy - 4, 2.5, 0, Math.PI * 2);
-      ctx.arc(cx + 4, cy - 4, 2.5, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, cy - 12);
+        ctx.lineTo(cx - 12, cy - 18);
+        ctx.moveTo(cx + 8, cy - 12);
+        ctx.lineTo(cx + 12, cy - 18);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(cx - 4, cy - 4, 2.5, 0, Math.PI * 2);
+        ctx.arc(cx + 4, cy - 4, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Health Bar
@@ -644,6 +677,10 @@ export class LokartaApp {
     this.isGameOver = false;
     this.isFloorCleared = false;
     this.currentFloorName = 'Crypt';
+    this.isForgeRun = false;
+    this.forgePack = null;
+    this.forgeLevel = null;
+    this.titleSavedPlayer = null;
 
     this.tickTimer = null;
     this.animFrameId = null;
@@ -708,6 +745,8 @@ export class LokartaApp {
 
   showTitleScreen(savedPlayer) {
     this.stopGameLoop();
+    this.titleSavedPlayer = savedPlayer || null;
+    this.isForgeRun = false;
     this.modalOverlayEl.classList.remove('hidden');
 
     let continueBtnHtml = '';
@@ -736,8 +775,9 @@ export class LokartaApp {
         <div class="title-menu-actions">
           ${continueBtnHtml}
           <button class="title-btn new-game-btn" id="title-btn-new-game">🕯️ NEW EXPEDITION</button>
+          <button class="title-btn title-forge-btn" id="title-btn-forge">⚒️ LOKARTA FORGE</button>
         </div>
-        <div class="title-footer">Browser Edition v2.3 • 10 Action Slots • Fate Grant Draft • 10-Tile FOV</div>
+        <div class="title-footer">Browser Edition v2.3 • 10 Action Slots • Fate Grant Draft • 10-Tile FOV • Forge</div>
       </div>
     `;
 
@@ -752,6 +792,84 @@ export class LokartaApp {
       soundFX.playClick();
       this.showCharacterSelectModal();
     });
+
+    document.getElementById('title-btn-forge')?.addEventListener('click', async () => {
+      soundFX.playClick();
+      this.stopGameLoop();
+      try {
+        await openForge(this);
+      } catch (err) {
+        console.error('Failed to open Forge:', err);
+        this.logCombat(`Forge failed to open: ${err.message || err}`, 'warning');
+      }
+    });
+  }
+
+  closeForge() {
+    this.showTitleScreen(this.titleSavedPlayer);
+  }
+
+  /**
+   * Launch a Forge level through the existing worker RPC flow. The player and
+   * floor are transient: Forge runs never overwrite normal character saves.
+   */
+  ensureForgePlayerLoadout(player) {
+    if (!player) return player;
+    if (Array.isArray(player.action_bar) && player.action_bar.some(Boolean)) return player;
+
+    const vocation = player.vocation || 'magician';
+    const cards = FateGrantSystem.CARD_DATABASE.filter(card => card.vocationAffinity === vocation);
+    const items = cards.slice(0, 2).map(card => JSON.parse(JSON.stringify(card.item)));
+    if (vocation === 'archer') {
+      const quiver = cards.find(card => card.item?.item_id === 'arrows');
+      if (quiver) items.push(JSON.parse(JSON.stringify(quiver.item)));
+    }
+    if (!Array.isArray(player.action_bar)) player.action_bar = Array(10).fill(null);
+    items.forEach((item, index) => {
+      if (index < player.action_bar.length) player.action_bar[index] = item;
+    });
+    return player;
+  }
+
+  async launchForgeLevel(pack, level, prebuiltFloor = null) {
+    const floor = prebuiltFloor || null;
+    if (!floor) throw new Error('No playable floor was provided.');
+    const player = this.ensureForgePlayerLoadout(
+      this.player && this.player.vocation ? this.player : createPlayer('fighter')
+    );
+    const result = await this.gameClient.loadCustomFloor(floor, player);
+    this.player = result.player || player;
+    this.isForgeRun = true;
+    this.forgePack = pack;
+    this.forgeLevel = level;
+    this.titleSavedPlayer = this.titleSavedPlayer || null;
+    this.applyDungeonData(result.floor || floor);
+    this.currentFloorName = `${pack?.name || 'Forge'} - ${level?.name || 'Level'}`;
+    this.clearCombatLog();
+    this.logCombat(`⚒️ Forge run: ${this.currentFloorName}. Custom enemies: ${(result.floor || floor).monsters.length}.`, 'victory');
+    this.logCombat('Reach the exit stairs to finish the level. Forge runs do not overwrite your campaign save.', 'system');
+    this.modalOverlayEl.classList.add('hidden');
+    this.modalOverlayEl.innerHTML = '';
+    this.selectedMonsterId = null;
+    this.projectiles = [];
+    this.floatingTexts = [];
+    this.startGameLoop();
+    LightingSystem.updateLighting(this.gridMap, this.player, this.ambientLights, this.monsters);
+    this.updateHUD();
+  }
+
+  async handleForgeClear() {
+    this.isFloorCleared = true;
+    this.stopGameLoop();
+    soundFX.playVictory();
+    this.logCombat('⚒️ Forge level cleared! Returning to the Forge…', 'victory');
+    this.isForgeRun = false;
+    try {
+      await openForge(this);
+    } catch (err) {
+      console.error('Failed to reopen Forge:', err);
+      this.showTitleScreen(this.titleSavedPlayer);
+    }
   }
 
   showCharacterSelectModal() {
@@ -859,6 +977,10 @@ export class LokartaApp {
             <h3>Fate Grant Roguelike Draft</h3>
             <p>At Level 1 and every Level-Up, draft 1–2 cards from 5 randomly offered spells, weapons, and relics to power up your hero.</p>
           </div>
+          <div class="guide-section">
+            <h3>Lokarta Forge</h3>
+            <p>Open the Forge from the title screen to generate packs, paint custom enemy sprites, preview 40×40 levels, and launch them. Forge runs are transient and never overwrite campaign saves.</p>
+          </div>
         </div>
         <div class="modal-back-action">
           <button class="action-btn" id="btn-close-guide">Back to Dungeon</button>
@@ -910,14 +1032,16 @@ export class LokartaApp {
   }
 
   applyDungeonData(floorData) {
-    this.currentFloorName = floorData.biome_name || 'Crypt';
+    this.currentFloorName = floorData.biome_name || floorData.biome || 'Crypt';
     this.gridMap.loadFromMatrix(floorData.tiles);
 
     for (const item of floorData.items || []) {
       this.gridMap.addItem(item.x, item.y, item);
     }
 
-    this.ambientLights = [];
+    this.ambientLights = Array.isArray(floorData.ambient_lights)
+      ? floorData.ambient_lights.map(light => ({ ...light }))
+      : [];
     this.monsters = (floorData.monsters || []).map(s => ({
       ...s,
       isAggroed: false,
@@ -1103,7 +1227,8 @@ export class LokartaApp {
 
     // 6. Stairs check
     if (!this.isFloorCleared && this.gridMap.isStairs(this.player.x, this.player.y)) {
-      this.handleFloorClear();
+      if (this.isForgeRun) this.handleForgeClear();
+      else this.handleFloorClear();
     }
 
     // 7. Update HUD
@@ -1543,6 +1668,7 @@ export class LokartaApp {
   }
 
   async persistSave() {
+    if (this.isForgeRun) return; // Forge runs are transient and must not clobber campaign saves.
     try {
       await this.gameClient.saveCharacter(this.player);
     } catch (err) {

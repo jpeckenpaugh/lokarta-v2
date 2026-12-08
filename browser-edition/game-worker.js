@@ -176,6 +176,41 @@ async function handleAdvanceFloor(payload = {}) {
 }
 
 /**
+ * Loads a Forge-authored custom floor transiently, without touching campaign
+ * characters or the normal dungeon floor cache.
+ * @param {object} payload
+ * @param {object} payload.floor
+ * @param {object} [payload.player]
+ * @returns {Promise<{ player: object, floor: object }>}
+ */
+async function handleLoadCustomFloor(payload = {}) {
+  const { floor, player } = payload;
+  if (!floor || !Array.isArray(floor.tiles) || floor.tiles.length !== 40) {
+    throw new Error('loadCustomFloor requires a 40x40 floor with a tiles matrix.');
+  }
+  if (floor.tiles.some(row => !Array.isArray(row) || row.length !== 40)) {
+    throw new Error('loadCustomFloor floor rows must each contain 40 tiles.');
+  }
+
+  const spawn = floor.spawn_coords || floor.entrance;
+  if (!spawn || !Number.isInteger(spawn.x) || !Number.isInteger(spawn.y)
+    || spawn.x < 0 || spawn.x >= 40 || spawn.y < 0 || spawn.y >= 40) {
+    throw new Error('loadCustomFloor floor has an invalid spawn point.');
+  }
+  if (floor.tiles[spawn.y][spawn.x] === 1) {
+    throw new Error('loadCustomFloor spawn point is inside a wall.');
+  }
+
+  const nextPlayer = player ? JSON.parse(JSON.stringify(player)) : createPlayer('fighter');
+  nextPlayer.current_floor = Math.max(1, Math.min(20, Math.floor(floor.floor_number || 1)));
+  nextPlayer.x = spawn.x;
+  nextPlayer.y = spawn.y;
+  nextPlayer.updatedAt = now();
+
+  return { player: nextPlayer, floor };
+}
+
+/**
  * Updates sound setting preference in profile store.
  * @param {object} payload
  * @param {boolean} payload.soundEnabled
@@ -225,6 +260,7 @@ const COMMAND_HANDLERS = {
   saveCharacter: handleSaveCharacter,
   getFloor: handleGetFloor,
   advanceFloor: handleAdvanceFloor,
+  loadCustomFloor: handleLoadCustomFloor,
   setSoundEnabled: handleSetSoundEnabled,
   resetProgress: handleResetProgress,
 };
