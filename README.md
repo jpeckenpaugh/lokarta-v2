@@ -20,7 +20,7 @@ The application is structured as a **client-authoritative Single Page Applicatio
 - **The "Light" Mechanic:** Subterranean dungeon chambers are naturally pitch black. Players navigate using illumination from equipped torches, ambient wall sconces, or class spells (*Light Aura*, *Holy Radiance*), while darkness conceals lurking monsters and terrain hazards until brought into the light radius.
 - **Oblique Top-Down Pixel Aesthetic:** Rendered on a rigid 32×32 pixel grid with upright walls, entities, and flat stone flagstones.
 - **Tactile Environment & Auto-Loot:** Items physically exist in the game world on ground tile stacks (`tile.items = [...]`). Stepping over items auto-loots them directly into active slots without cumbersome menus.
-- **Roguelike Fate Grant Drafting:** Characters start with zero initial inventory. At Level 1 and at every level-up milestone, players draft active abilities, weapons, spells, and equipment from a weighted 5-card offering.
+- **Roguelike Fate Grant Drafting:** Characters start with zero drafted inventory, but each new Level 1 run auto-grants the vocation's primary weapon plus one random extra weapon. At Level 1 and at every level-up milestone, players then draft active abilities, weapons, spells, and equipment from a weighted 5-card offering.
 - **Multi-Modal Action Hotbar:** 10 action slots mapped to keys `1`–`9` and `0` supporting dynamic input timing (Tap, Hold/Charge, Double-Tap).
 - **Modular Desktop Shell:** A centered rendering canvas viewport flanked by modular panels: 4-slot Paperdoll, 6-slot Backpack container, status pools (HP/MP gauges + buff timers), 10 Action Slots, and a scrolling combat message log.
 
@@ -74,7 +74,7 @@ All action slots feature real-time radial cooldown sweep animations and resource
 
 Lokarta replaces fixed starting equipment loadouts with a dynamic roguelike draft engine:
 
-- **Zero Starting Inventory:** Every new character profile begins with empty action slots, an empty backpack, and an unequipped paperdoll.
+- **Auto-Granted Starting Arsenal:** Every new Level 1 run automatically receives the vocation's primary weapon (Apprentice Wand, Composite Longbow, Tempered Broadsword, or Consecrated Warhammer) plus one random additional weapon, placed into action slots before play begins. This is not a draft choice.
 - **Level 1 Fate Grant Draft:** Upon entering the crypt, exploration pauses and the **Fate Grant Modal** presents a 5-card draft with guaranteed vocation-aligned starter cards (e.g. basic weapon/spell, lighting tool, restorative potion).
 - **Level-Up Milestones:** Every level gained awards a fresh 5-card draft with weighted offerings across rarity tiers:
   - **Common (60%):** Standard weapons, basic spell upgrades, minor potions.
@@ -194,6 +194,8 @@ The same workflows are available through `make docker-up` and `make docker-up-br
 
 ## 8. Controls & Keybindings Reference
 
+On first launch, a **How to Play** walkthrough explains the goal, light mechanic, controls, starting arsenal, and Fate Grant. Reopen it from the title screen (**📖 HOW TO PLAY**) or the in-game guide button.
+
 | Key / Input | Action | Behavior / Notes |
 | :--- | :--- | :--- |
 | **`W` / `Up Arrow`** | Move North | Step 1 tile north (10 Hz discrete grid movement). |
@@ -217,12 +219,12 @@ A comprehensive verification pass was conducted across the completed stack (`bac
 ### Verification Summary: **PASS (9/9 Capability Areas Verified)**
 
 - **Backend Pytest Suite:** **8/8 tests passed** (Health checks, 4-vocation zero-inventory seeding, 40×40 dungeon matrix delivery, 10-slot action bar persistence, 4-slot paperdoll storage, level/XP progression, and floor clearance sync).
-- **Frontend Vitest Suite:** **20/20 tests passed** (Grid collision, LOS wall occlusion, dynamic light radii, multi-modal gesture classification, 4-vocation combat kits, Fate Grant drafting, walkover auto-loot, and state synchronization).
-- **Browser Edition Node Test Suite:** **25/25 tests passed** (Floors 1–20 generation, grid bounds, lighting/LOS, progression, combat, inventory, Fate Grant, gestures, and worker protocol).
-- **Forge Node Test Suite:** **23/23 tests passed** (Pack schema/validation, deterministic generation, AI response extraction and fallback, painter PNG export, playable floor building, and custom-sprite fallback).
+- **Frontend Vitest Suite:** **22/22 tests passed** (Grid collision, LOS wall occlusion, dynamic light radii, multi-modal gesture classification, 4-vocation combat kits, starter-weapon grants, Fate Grant drafting, walkover auto-loot, and state synchronization).
+- **Browser Edition Node Test Suite:** **27/27 tests passed** (Floors 1–20 generation, grid bounds, lighting/LOS, progression, combat, inventory, starter-weapon grants, Fate Grant, gestures, and worker protocol).
+- **Forge Node Test Suite:** **24/24 tests passed** (Pack schema/validation, deterministic generation, OpenCode.ai/OpenAI-compatible AI response extraction and fallback, painter PNG export, playable floor building, and custom-sprite fallback).
 - **Production Asset Compilation:** **0 TypeScript or Vite bundling errors**.
 
-Combined suite: **76 tests passing** (8 pytest + 20 vitest + 25 browser-engine node:test + 23 Forge node:test).
+Combined suite: **81 tests passing** (8 pytest + 22 vitest + 27 browser-engine node:test + 24 Forge node:test).
 
 ```text
 ============================= Backend Test Suite (pytest) =============================

@@ -125,9 +125,9 @@ It returns `{ pack, provider, mode, status, fellBack, warnings, … }`. The UI d
 ### Modes
 
 - **`local`** — deterministic generator only.
-- **`auto`** — Browser Prompt API if present, else a configured OpenAI-compatible endpoint, else local.
+- **`auto`** — Browser Prompt API if present, else a configured OpenCode.ai/OpenAI-compatible endpoint, else local.
 - **`prompt`** — Browser Prompt API only; falls back to local if unavailable or the response fails validation.
-- **`api`** — OpenAI-compatible chat-completions endpoint; falls back to local on configuration/network/CORS/validation errors.
+- **`api`** — OpenCode.ai or another OpenAI-compatible chat-completions endpoint; falls back to local on configuration/network/CORS/validation errors.
 
 ### Browser Prompt API
 
@@ -135,13 +135,15 @@ Detection checks `window.LanguageModel` and `window.ai?.languageModel`. The adap
 
 Prompt API availability depends on the browser/version and may require a flag or model download. It is not testable in this environment; the adapter is exercised with injected mocks in `forge.test.mjs`.
 
-### OpenAI-compatible endpoint
+### OpenCode.ai (OpenCode Zen) and other OpenAI-compatible endpoints
 
-Configure in the Generate tab:
+The Forge defaults to **OpenCode.ai** using its OpenAI-compatible Console endpoint:
 
-- **Base URL** — e.g. `https://api.openai.com/v1` (the adapter appends `/chat/completions`).
-- **Model** — e.g. `gpt-4o-mini`.
-- **API key** — stored only in this browser's `localStorage` under `lokarta.forge.settings`.
+- **Base URL** — `https://opencode.ai/inference/openai/v1` (the adapter appends `/chat/completions`).
+- **Model** — defaults to `deepseek-v4.1-flash-free`; the Model field suggests other currently free models such as `big-pickle`, `mimo-v2.6-flash-free`, `nemotron-3.5-lightning-free`, `tidepool-alpha-free`, and `seaglass-alpha-free`.
+- **API key** — an OpenCode Console API key (`OPENCODE_API_KEY`), stored only in this browser's `localStorage` under `lokarta.forge.settings`.
+
+Free models are promotional and can change or be withdrawn. Paid OpenCode models work with the same endpoint if your account has credits. Any other OpenAI-compatible endpoint (including a keyless local server) can be entered manually.
 
 The key is never written to source, packs, exported JSON, or the repository. CORS and provider-specific request format are outside this edition's control; failures produce a clear status message and local fallback.
 

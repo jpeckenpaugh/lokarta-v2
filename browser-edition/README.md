@@ -51,7 +51,7 @@ Or run `docker compose --profile static up --build` from the project root to ser
 
 The static edition includes **Lokarta Forge**, a full-screen bestiary and level designer available from the title screen (**⚒️ LOKARTA FORGE**). It works fully offline and never touches campaign saves.
 
-- **Generate** — pick a theme/difficulty/seed and optionally a prompt. Modes: `local` (deterministic, offline), `auto`, browser `prompt` API, or an OpenAI-compatible `api`. Local and AI fallbacks always produce a validated pack.
+- **Generate** — pick a theme/difficulty/seed and optionally a prompt. Modes: `local` (deterministic, offline), `auto`, browser `prompt` API, or `api` via **OpenCode.ai** (default, with free models like `deepseek-v4.1-flash-free`) or another OpenAI-compatible endpoint. Local and AI fallbacks always produce a validated pack.
 - **Bestiary** — create/edit/delete enemies, set melee/ranged/boss behaviour, stats, and loot tier. Paint a 64×64 sprite with brush/eraser/fill/color/size/undo/clear, or upload a PNG (transparent, center/fit).
 - **Levels** — preview a 40×40 layout, regenerate from a seed, click-place enemies, set spawn/exit, and **Launch in Game**. Custom sprites and display names render in-game; behaviour maps to the existing melee/ranged/boss engine paths so combat, loot, and XP work.
 - **Packs** — load, duplicate, rename, import JSON, export JSON, delete. Three curated packs ship in `browser-edition/forge/packs/`.
@@ -75,14 +75,14 @@ Run the test suite with:
 node --test browser-edition/tests/engine.test.mjs
 ```
 
-### Verified Test Suites (25/25 Tests Passing):
+### Verified Test Suites (27/27 Tests Passing):
 1. **Floor Generator (1-20):** Deterministic Mulberry32 seed generation, 40×40 boundary constraints, spawn at `(2,2)`, exit stairs at `(35,35)`, full BFS room/corridor connectivity, depth-based monster scaling, and Floor 20 Abyssal Overlord boss stats (600 HP, 20 ATK, 6 DEF).
 2. **GridMap & Tile Bounds:** Walkability, walls, stairs, doors, coordinate boundaries, and ground item stack management.
 3. **LightingSystem & LOS:** Dynamic light radii, Bresenham raycasting, wall occlusion, and light-triggered monster aggro.
 4. **ProgressionSystem & Leveling:** XP formulas, monster kill XP, vocation stat growth, skill boosts, and level cap.
 5. **CombatSystem & Abilities:** Wand Spark, Light Spell, piercing Energy Beam, Bow Shot (with arrow depletion), Power Shot, and monster loot tables.
 6. **InventorySystem & Stacking:** 6-slot backpack limit, stack limits, and 4-slot Paperdoll equipment mechanics.
-7. **FateGrantSystem:** Level 1 and level-up 5-card drafts, vocation alignment, and slot placement.
+7. **FateGrantSystem:** Auto-granted primary + random secondary weapon at Level 1, level-up 5-card drafts, vocation alignment, and slot placement.
 8. **GestureEngine:** Number-key mapping and Tap/Hold/Double-Tap classification.
 9. **GameClient & Worker Protocol:** Asynchronous command serialization, request/response lifecycle, timeout protection, and error propagation.
 
@@ -105,8 +105,11 @@ node --test browser-edition/tests/engine.test.mjs
 
 ## 🎮 Controls & Gameplay
 
+- **First run:** the title screen opens a **How to Play** walkthrough once; open it again any time with **📖 HOW TO PLAY**.
+- **Goal:** descend 20 floors, grow through combat and Fate Grants, and defeat the Abyssal Overlord on Floor 20.
 - **Movement:** `W` / `A` / `S` / `D` or `Arrow Keys` (or on-screen D-Pad)
 - **Select Vocation:** Magician, Archer, Fighter, or Paladin
+- **Starting arsenal:** each new Level 1 run auto-grants your primary weapon plus one random extra weapon (no draft choice).
 - **Action Slots (10):**
   - **Keys `1`–`9`, `0`:** Execute the item, spell, or weapon in the matching slot
   - **Tap (<250 ms):** Standard action
