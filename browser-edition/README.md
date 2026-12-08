@@ -47,14 +47,16 @@ Run the test suite with:
 node --test browser-edition/tests/engine.test.mjs
 ```
 
-### Verified Test Suites (46/46 Tests Passing):
+### Verified Test Suites (25/25 Tests Passing):
 1. **Floor Generator (1-20):** Deterministic Mulberry32 seed generation, 40×40 boundary constraints, spawn at `(2,2)`, exit stairs at `(35,35)`, full BFS room/corridor connectivity, depth-based monster scaling, and Floor 20 Abyssal Overlord boss stats (600 HP, 20 ATK, 6 DEF).
 2. **GridMap & Tile Bounds:** Walkability, walls, stairs, doors, coordinate boundaries, and ground item stack management.
-3. **LightingSystem & LOS:** Dynamic light radii (Base 3, Torch 7, Light Spell 6), Bresenham raycasting, wall occlusion, and light-triggered monster aggro.
-4. **ProgressionSystem & Leveling:** XP formulas (`level * 100`), monster kill XP, Magician/Archer stat growth (+8 HP/+16 MP for Magician, +14 HP/+8 MP for Archer), skill boosts, and Level 20 cap.
+3. **LightingSystem & LOS:** Dynamic light radii, Bresenham raycasting, wall occlusion, and light-triggered monster aggro.
+4. **ProgressionSystem & Leveling:** XP formulas, monster kill XP, vocation stat growth, skill boosts, and level cap.
 5. **CombatSystem & Abilities:** Wand Spark, Light Spell, piercing Energy Beam, Bow Shot (with arrow depletion), Power Shot, and monster loot tables.
-6. **InventorySystem & Stacking:** 6-slot backpack limit, 9-item stack limit for Potions/Torches, 99-item limit for Arrows, and 3-slot Paperdoll equipment mechanics.
-7. **GameClient & Worker Protocol:** Asynchronous command serialization, request/response lifecycle, timeout protection, and error propagation.
+6. **InventorySystem & Stacking:** 6-slot backpack limit, stack limits, and 4-slot Paperdoll equipment mechanics.
+7. **FateGrantSystem:** Level 1 and level-up 5-card drafts, vocation alignment, and slot placement.
+8. **GestureEngine:** Number-key mapping and Tap/Hold/Double-Tap classification.
+9. **GameClient & Worker Protocol:** Asynchronous command serialization, request/response lifecycle, timeout protection, and error propagation.
 
 ---
 
@@ -65,10 +67,10 @@ node --test browser-edition/tests/engine.test.mjs
 | `browser-edition/floor-generator.js` | `backend/services/dungeon_service.py` & `seed_data/` | Procedural 40×40 dungeon floor generation, room carving, corridors, door placement, monster & loot spawning. |
 | `browser-edition/storage.js` | `backend/database.py` & SQLite (`aiosqlite`) | Local persistence layer. Replaces server SQLite tables with IndexedDB Object Stores (`characters`, `dungeon_floors`, `profile`, `game_settings`). |
 | `browser-edition/game-worker.js` | `backend/main.py` & `backend/routers/*` | Dedicated background thread handling authoritative state persistence, floor caching, and data operations without blocking the main UI loop. |
-| `browser-edition/game-client.js` | `frontend/src/services/api.ts` | Typed asynchronous RPC client. Replaces `fetch()` HTTP requests with Promise-wrapped Web Worker `postMessage()` dispatches. |
+| `browser-edition/game-client.js` | `frontend/src/engine/SyncManager.ts` | Typed asynchronous RPC client. Replaces `fetch()` HTTP requests with Promise-wrapped Web Worker `postMessage()` dispatches. |
 | `browser-edition/engine.js` | `frontend/src/engine/*` (`GameEngine`, `GridMap`, `LightingSystem`, `CombatSystem`, `EntityAI`, `InventorySystem`, `ProgressionSystem`) | Standalone core game simulation modules, discrete grid movement, Bresenham raycasting, A* monster pathfinding, and combat calculations. |
-| `browser-edition/audio.js` | Audio assets / SFX subsystem | Procedural Web Audio synthesizer generating dynamic retro sound effects on the fly with zero external WAV/MP3 asset files. |
-| `browser-edition/app.js` | `frontend/src/main.ts` & `frontend/src/renderer/*` | Canvas tile/sprite rendering pipeline, 10 Hz fixed tick simulation loop, 60 FPS interpolated animation, HUD panel controller, and keyboard input binding. |
+| `browser-edition/audio.js` | `frontend/src/audio/AudioSystem.ts` | Procedural Web Audio synthesizer generating dynamic retro sound effects on the fly with zero external WAV/MP3 asset files. |
+| `browser-edition/app.js` | `frontend/src/main.ts` & `frontend/src/render/*` | Canvas tile/sprite rendering pipeline, 10 Hz fixed tick simulation loop, 60 FPS interpolated animation, HUD panel controller, and keyboard input binding. |
 | `browser-edition/index.html` & `styles.css` | `frontend/index.html` & CSS modules | Desktop RPG layout container, paperdoll UI, 6-slot backpack, ability hotbars, vitals meters, and scrolling combat log. |
 
 ---
@@ -76,13 +78,15 @@ node --test browser-edition/tests/engine.test.mjs
 ## 🎮 Controls & Gameplay
 
 - **Movement:** `W` / `A` / `S` / `D` or `Arrow Keys` (or on-screen D-Pad)
-- **Select Vocation:** Magician (ranged magic & illumination) or Archer (high single-target damage & ammo management)
-- **Abilities:**
-  - **Key `1`:** Primary Skill (*Wand Spark* / *Bow Shot*)
-  - **Key `2`:** Utility Skill (*Light Spell* / *Power Shot*)
-  - **Key `3`:** Ultimate Skill (*Energy Beam* - piercing line damage)
+- **Select Vocation:** Magician, Archer, Fighter, or Paladin
+- **Action Slots (10):**
+  - **Keys `1`–`9`, `0`:** Execute the item, spell, or weapon in the matching slot
+  - **Tap (<250 ms):** Standard action
+  - **Hold (≥250 ms):** Charged action with a live charge meter
+  - **Double-tap (<300 ms between presses):** Combo action
 - **Items & Interaction:**
-  - **Key `E` or `Space`:** Pick up item from ground tile into backpack
-  - **Backpack Clicks:** Click any backpack slot to use consumable or equip gear
-  - **Paperdoll Clicks:** Click equipped item to unequip back into backpack
-  - **Stairs:** Step onto the radiant stairs portal at `(35,35)` to advance to the next floor
+  - **Walkover:** Automatically loots ground items into the action bar, then the backpack
+  - **Canvas Clicks:** Target enemies or loot adjacent ground items
+  - **Backpack Clicks:** Use consumables or equip gear
+  - **Paperdoll Clicks:** Unequip an item back into the backpack
+  - **Stairs:** Step onto the stairs portal at `(35,35)` to advance to the next floor

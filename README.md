@@ -4,6 +4,8 @@ v1 = https://lok.livive.net/
 v2 = https://lok.livive.net/lokarta-v2/
 v3 = https://lk.livive.net/
 
+[![CI](https://github.com/jpeckenpaugh/lokarta-v2/actions/workflows/ci.yml/badge.svg)](https://github.com/jpeckenpaugh/lokarta-v2/actions/workflows/ci.yml)
+
 > A browser-native, single-player, 2D tile-based subterranean dungeon exploration RPG inspired by classic PC titles (*Tibia*, *Ultima VI*).
 
 ---
@@ -21,6 +23,17 @@ The application is structured as a **client-authoritative Single Page Applicatio
 - **Roguelike Fate Grant Drafting:** Characters start with zero initial inventory. At Level 1 and at every level-up milestone, players draft active abilities, weapons, spells, and equipment from a weighted 5-card offering.
 - **Multi-Modal Action Hotbar:** 10 action slots mapped to keys `1`–`9` and `0` supporting dynamic input timing (Tap, Hold/Charge, Double-Tap).
 - **Modular Desktop Shell:** A centered rendering canvas viewport flanked by modular panels: 4-slot Paperdoll, 6-slot Backpack container, status pools (HP/MP gauges + buff timers), 10 Action Slots, and a scrolling combat message log.
+
+### Two First-Class Editions
+
+The repository ships two supported builds that share the same game design but have separate implementations:
+
+| Edition | Path | Runtime | Persistence | Deployment |
+| :--- | :--- | :--- | :--- | :--- |
+| **Browser Edition** | `browser-edition/` | Static ES modules + Web Worker | IndexedDB | Any static host (GitHub Pages, nginx, S3) |
+| **Full Stack** | `frontend/` + `backend/` | Vite/TypeScript SPA + FastAPI | SQLite via `aiosqlite` | Uvicorn + static frontend |
+
+Both editions generate dungeon floors 1–20 procedurally. The Full Stack backend uses a handcrafted override for Floor 1 only (`backend/seed_data/crypt_floor_1.py`); floors 2–20 come from `backend/services/floor_generator.py`. The Browser Edition uses its own deterministic generator (`browser-edition/floor-generator.js`). Because the two clients are implemented separately, game logic changes must be applied to both; unifying them into a shared engine package is a known architectural trade-off, not a missing feature.
 
 ---
 
@@ -119,17 +132,18 @@ Lokarta replaces fixed starting equipment loadouts with a dynamic roguelike draf
 ```
 
 - **Frontend:** TypeScript + Vite, HTML5 2D Canvas rendering, modular CSS grid framing.
-- **Backend:** Python 3.9+ (Python 3.11/3.12 recommended), FastAPI, Uvicorn, Pydantic v2.
+- **Backend:** Python 3.12, FastAPI, Uvicorn, Pydantic v2.
 - **Persistence:** SQLite (`lokarta.db`) with asynchronous operations via `aiosqlite`.
-- **Testing:** `pytest` + `pytest-asyncio` (backend), `vitest` (frontend engine).
+- **Testing:** `pytest` + `pytest-asyncio` (backend), `vitest` (frontend engine), `node:test` (browser edition engine).
 
 ---
 
 ## 7. Setup & Execution Guide
 
 ### Prerequisites
-- **Python:** 3.9 or higher (3.11/3.12 recommended)
-- **Node.js & npm:** Node.js v18+ and npm v9+
+- **Python:** exactly 3.12 (see `.python-version`)
+- **Node.js:** v20 or newer (v22 LTS recommended; see `.nvmrc`)
+- **Docker:** optional, for the container workflow
 
 ### Quick Start
 
@@ -137,11 +151,17 @@ Lokarta replaces fixed starting equipment loadouts with a dynamic roguelike draf
    ```bash
    ./install.sh
    ```
-   Provisions the Python virtual environment (`.venv`), installs backend dependencies from `requirements.txt`, and runs `npm install` inside `./frontend`.
+   Provisions the Python 3.12 virtual environment (`.venv`), installs pinned dependencies from `requirements-dev.txt`, and runs `npm ci` inside `./frontend`.
+
+   Local overrides can be placed in a root `.env` file; start from `.env.example`. Both scripts fall back to the original defaults when `.env` is absent.
 
 2. **Launch Services:**
    ```bash
    ./run.sh
+   ```
+   Or use the Makefile target:
+   ```bash
+   make run
    ```
    Spawns both backend and frontend concurrently:
    - **Backend API:** `http://127.0.0.1:8000` (Swagger UI: `http://127.0.0.1:8000/docs`)
@@ -174,13 +194,16 @@ Lokarta replaces fixed starting equipment loadouts with a dynamic roguelike draf
 
 ## 9. Verification Results
 
-A comprehensive verification pass was conducted across the completed stack (`backend/` and `frontend/`) against all specifications in `concept.md`, `docs/architecture.md`, and `features/briefs/01-09`:
+A comprehensive verification pass was conducted across the completed stack (`backend/`, `frontend/`, and `browser-edition/`) against all specifications in `concept.md`, `docs/architecture.md`, and `features/briefs/01-09`:
 
 ### Verification Summary: **PASS (9/9 Capability Areas Verified)**
 
 - **Backend Pytest Suite:** **8/8 tests passed** (Health checks, 4-vocation zero-inventory seeding, 40×40 dungeon matrix delivery, 10-slot action bar persistence, 4-slot paperdoll storage, level/XP progression, and floor clearance sync).
 - **Frontend Vitest Suite:** **20/20 tests passed** (Grid collision, LOS wall occlusion, dynamic light radii, multi-modal gesture classification, 4-vocation combat kits, Fate Grant drafting, walkover auto-loot, and state synchronization).
+- **Browser Edition Node Test Suite:** **25/25 tests passed** (Floors 1–20 generation, grid bounds, lighting/LOS, progression, combat, inventory, Fate Grant, gestures, and worker protocol).
 - **Production Asset Compilation:** **0 TypeScript or Vite bundling errors**.
+
+Combined suite: **53 tests passing** (8 pytest + 20 vitest + 25 node:test).
 
 ```text
 ============================= Backend Test Suite (pytest) =============================
@@ -221,15 +244,23 @@ tests/test_backend.py::test_character_level_and_xp_persistence PASSED    [100%]
 
 To run test suites locally:
 ```bash
+# Everything: pytest + vitest + node:test + frontend build
+make test
+
 # Backend pytest suite
 .venv/bin/pytest tests/test_backend.py -v
 
 # Frontend vitest suite
 npm --prefix frontend test
 
+# Browser edition node:test suite
+node --test browser-edition/tests/engine.test.mjs
+
 # Frontend production build
 npm --prefix frontend run build
 ```
+
+The same commands run in CI via `.github/workflows/ci.yml`, which uploads JUnit reports for each suite and writes a pass/fail summary to the workflow run.
 
 For full details, live HTTP payloads, and traceability tables, refer to [`docs/verification-report.md`](docs/verification-report.md).
 
@@ -237,17 +268,19 @@ For full details, live HTTP payloads, and traceability tables, refer to [`docs/v
 
 ## 10. Known Issues & Limitations
 
-1. **Single Floor Active Scope:** The vertical slice features a handcrafted 40×40 crypt floor (Floor 1). Multi-floor $Z$-axis elevation transitions and procedural floor generation are planned for future passes.
-2. **Local Session Authentication:** Uses local profile IDs (`magician`, `archer`, `fighter`, `paladin`) without centralized multi-user OAuth.
-3. **Client-Authoritative Architecture:** Combat calculations, gesture timings, and local AI state machines execute in the browser client. Live WebSocket server-authoritative multiplayer is deferred.
-4. **Testing Disclosure:** Browser DOM and Canvas UI interactions were verified through automated TypeScript unit tests, Vite build compilation, and static code inspection; live browser automation was not executed in the test environment.
+1. **Dual Client Implementations:** `browser-edition/` and `frontend/` implement the game separately. Both cover the same features, but logic changes must be applied twice until a shared engine package exists.
+2. **Deterministic Room-Grid Floors:** Floors 1–20 are generated in both editions, but layouts come from a fixed room-and-corridor template with seeded variation rather than fully free-form procedural generation.
+3. **Local Session Authentication:** Uses local profile IDs (`magician`, `archer`, `fighter`, `paladin`) without centralized multi-user OAuth.
+4. **Client-Authoritative Architecture:** Combat calculations, gesture timings, and local AI state machines execute in the browser client. Live WebSocket server-authoritative multiplayer is deferred.
+5. **Testing Disclosure:** The automated suites are unit-level. Browser DOM and Canvas interactions are verified through TypeScript/Node unit tests, Vite build compilation, and static inspection; live browser automation is not executed.
+6. **No Machine Learning:** Enemy behavior is heuristic game AI (state machines, A* pursuit, standoff logic) in `frontend/src/engine/EntityAI.ts` and `browser-edition/engine.js`. No ML model, training pipeline, or inference component is included. Any AI/ML feature is a separate future product decision.
 
 ---
 
 ## 11. Recommended Next Actions
 
-1. **Procedural Multi-Floor Crypts:** Introduce procedural dungeon generation with staircase transitions connecting deeper crypt levels.
-2. **Boss Encounters & Dynamic Lighting Hazards:** Add multi-phase dungeon bosses with shadow aura mechanics that extinguish player light sources.
-3. **Audio & Sound FX Engine:** Integrate Web Audio sound effects for weapon impacts, spell charges, footsteps, and atmospheric dungeon ambiance.
-4. **Expanded Card Pool & Relic Synergies:** Enrich the Fate Grant draft pool with passive build-defining artifacts and hybrid spell combinations.
-5. **Multiplayer Co-Op:** Expand the FastAPI backend with WebSocket channels for co-op dungeon exploration.
+1. **Unify the Game Engines:** Extract shared simulation logic into a common package consumed by both `frontend/` and `browser-edition/` so features only need to be implemented once.
+2. **Expand Floor Variety:** Increase generation diversity beyond the fixed room-grid template while keeping floors 1–20 deterministic per seed.
+3. **Server-Authoritative Co-Op:** Expand the FastAPI backend with WebSocket channels and server-side validation for multiplayer.
+4. **Browser Automation Tests:** Add a headless browser suite for Canvas rendering, input handling, and DOM UI flows that unit tests cannot cover.
+5. **Content Expansion:** Add more Fate Grant cards, relics, monster archetypes, and multi-phase boss mechanics.
