@@ -214,5 +214,6 @@ node --test browser-edition/tests/engine.test.mjs
 - Browser Prompt API availability cannot be verified in this environment; tests use an injected mock.
 - AI models frequently omit the full 40×40 tile matrix. The adapter deliberately completes missing tiles with the deterministic local generator before validation. Treat AI as a content/roster generator plus local layout generator, not a guaranteed tile artist.
 - Freeform tile-by-tile painting of the map is not included. Level editing is seed/regenerate, spawn/exit, and enemy click-placement, matching the SOW's Iteration 1 scope.
+- Player-character set editing is not included in Iteration 1. The Forge authors enemy rosters, enemy sprites, and levels; custom playable-character skins are a follow-up.
 - Custom enemies reuse existing behaviour paths. Their `attack` and `defense` values are carried onto the monster objects, but legacy engine damage formulas still determine some attack rolls; custom HP and behaviour mapping are fully active.
 - Forge runs are transient by design. Generated packs persist in `localStorage`; the in-game run does not create a campaign save slot.
