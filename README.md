@@ -1,5 +1,9 @@
 # Lokarta: Come Into The Light
 
+v1 = https://lok.livive.net/
+v2 = https://lok.livive.net/lokarta-v2/
+v3 = https://lk.livive.net/
+
 > A browser-native, single-player, 2D tile-based subterranean dungeon exploration RPG inspired by classic PC titles (*Tibia*, *Ultima VI*).
 
 ---
