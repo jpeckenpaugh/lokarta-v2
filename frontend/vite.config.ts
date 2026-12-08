@@ -8,6 +8,9 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, envDir, '');
 
   const host = env.LOKARTA_HOST || '127.0.0.1';
+  // Inside Docker the Vite server binds 0.0.0.0 while the API lives on the
+  // `backend` service hostname. LOKARTA_BACKEND_HOST overrides just the proxy.
+  const backendHost = env.LOKARTA_BACKEND_HOST || host;
   const backendPort = env.LOKARTA_PORT || '8000';
   const frontendPort = Number(env.LOKARTA_FRONTEND_PORT || 5173);
 
@@ -18,7 +21,7 @@ export default defineConfig(({ mode }) => {
       host,
       proxy: {
         '/api': {
-          target: `http://${host}:${backendPort}`,
+          target: `http://${backendHost}:${backendPort}`,
           changeOrigin: true,
         },
       },

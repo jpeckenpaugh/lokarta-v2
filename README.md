@@ -172,6 +172,24 @@ Lokarta replaces fixed starting equipment loadouts with a dynamic roguelike draf
 3. **Play:**
    Open your browser to **`http://localhost:5173`**.
 
+### Docker
+
+The repository includes a backend image, a static nginx image for the Browser Edition, and a Compose stack.
+
+```bash
+# Backend (port 8000) + Vite dev frontend (port 5173)
+docker compose up --build
+
+# Add the static Browser Edition on port 3000
+docker compose --profile static up --build
+```
+
+The same workflows are available through `make docker-up` and `make docker-up-browser`. SQLite state is stored in the named `lokarta_data` volume, and the backend image defaults to `LOKARTA_DB_PATH=/data/lokarta.db`. Override host ports with `LOKARTA_PORT`, `LOKARTA_FRONTEND_PORT`, and `LOKARTA_BROWSER_PORT`.
+
+### Dev Container
+
+`.devcontainer/devcontainer.json` provisions Python 3.12 and Node 22, runs `./install.sh` on creation, and forwards ports `8000`, `5173`, and `3000`. Open the repository in a Dev Container-compatible editor to use it.
+
 ---
 
 ## 8. Controls & Keybindings Reference

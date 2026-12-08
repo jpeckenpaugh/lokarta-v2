@@ -36,6 +36,15 @@ Open [http://localhost:3000](http://localhost:3000) in any modern browser.
 npx serve browser-edition -l 3000
 ```
 
+### Option 4: Docker
+```bash
+# From the project root
+docker build -t lokarta-browser browser-edition
+docker run --rm -p 3000:80 lokarta-browser
+```
+
+Or run `docker compose --profile static up --build` from the project root to serve this edition alongside the full stack.
+
 ---
 
 ## 🧪 Running Automated Tests
