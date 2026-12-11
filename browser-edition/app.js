@@ -689,6 +689,13 @@ export class LokartaApp {
     this.keysDown = new Set();
     this.regenAccumulator = 0;
 
+    // INDEX control/demo state (see window.lokarta.control)
+    this._demo = { active: false, actionTimer: 0, stepCount: 0 };
+    this._demoStopReason = '';
+    this._indexLastState = null;
+    this._indexUserStopBound = false;
+    this._indexReady = null;
+
     this.canvas = document.getElementById('game-canvas');
     this.renderer = new CanvasRenderer(this.canvas);
 
@@ -704,9 +711,8 @@ export class LokartaApp {
       (slotIndex, ratio) => this.handleChargeUpdate(slotIndex, ratio)
     );
 
-    this.init();
+    this._indexReady = this.init();
   }
-
   async init() {
     window.addEventListener('resize', () => this.renderer.resize());
     this.renderer.resize();
@@ -1182,6 +1188,249 @@ export class LokartaApp {
   }
 
   // ==========================================================================
+  // INDEX control surface (window.lokarta.control)
+  // ==========================================================================
+
+  getControlState() {
+    const p = this.player || {};
+    const bar = Array.isArray(p.action_bar) ? p.action_bar : [];
+    return {
+      v: 1,
+      running: !!this.isRunning,
+      gameOver: !!this.isGameOver,
+      floorCleared: !!this.isFloorCleared,
+      demo: !!this._demo.active,
+      demoStopReason: this._demoStopReason,
+      vocation: p.vocation || null,
+      level: p.level || 1,
+      hp: p.hp ?? null,
+      maxHp: p.max_hp ?? null,
+      mp: p.mana ?? null,
+      maxMp: p.max_mana ?? null,
+      xp: p.xp || 0,
+      xpToNext: p.xpToNextLevel ?? null,
+      score: p.xp || 0,
+      floor: p.current_floor || 1,
+      floorName: this.currentFloorName,
+      x: p.x ?? 0,
+      y: p.y ?? 0,
+      facing: p.facing || null,
+      monstersAlive: (this.monsters || []).filter(m => m.hp > 0).length,
+      actionSlots: bar.filter(Boolean).length,
+      forgeRun: !!this.isForgeRun,
+    };
+  }
+
+  async startDemo() {
+    if (this._indexReady) await this._indexReady;
+    this._demo.active = true;
+    this._demoStopReason = '';
+    this._demo.actionTimer = 0;
+    this._demo.stepCount = 0;
+    if (!this.isRunning || this.isGameOver) {
+      if (this.isRunning) this.stopGameLoop();
+      this.isGameOver = false;
+      const vocation = this.player?.vocation || 'fighter';
+      await this.startNewGame(vocation);
+    }
+    this._demoAutoDraft();
+    this._indexLastState = this.getControlState();
+    this._indexEmit('state', { demo: true });
+    return this.getControlState();
+  }
+
+  stopDemo(reason = 'api') {
+    const wasActive = !!this._demo.active;
+    this._demo.active = false;
+    this._demoStopReason = reason;
+    this._demoClearKeys();
+    if (wasActive) this._indexEmit('state', { demo: false, reason });
+    return wasActive;
+  }
+
+  async restart() {
+    this.stopDemo('restart');
+    if (this._indexReady) await this._indexReady;
+    if (this.isRunning) this.stopGameLoop();
+    this.isGameOver = false;
+    const vocation = this.player?.vocation || 'fighter';
+    await this.startNewGame(vocation);
+    this._indexLastState = this.getControlState();
+    return this.getControlState();
+  }
+
+  _demoTick() {
+    if (this.isGameOver) {
+      this.stopDemo('game-over');
+      return;
+    }
+    // Level-up drafts block the game; take the first cards automatically.
+    if (this._demoAutoDraft()) return;
+
+    this._demo.actionTimer = Math.max(0, this._demo.actionTimer - 1);
+    const target = this._demoTarget(6);
+    const targetDistance = target
+      ? Math.hypot(target.x - this.player.x, target.y - this.player.y)
+      : Infinity;
+
+    if (target) {
+      this.selectedMonsterId = target.id;
+      this._demoFaceToward(target.x - this.player.x, target.y - this.player.y);
+      if (this._demo.actionTimer === 0) {
+        const slot = this._demoCombatSlot();
+        if (slot !== -1) {
+          this._demo.actionTimer = 5;
+          this.handleGestureEvent({ slotIndex: slot, gesture: 'tap' });
+          return;
+        }
+      }
+      if (targetDistance <= 2) {
+        this._demoClearKeys();
+        return;
+      }
+    }
+
+    this._demoMoveTowardStairs();
+  }
+
+  _demoAutoDraft() {
+    const cards = this.modalOverlayEl.querySelectorAll('.fate-card');
+    if (!cards.length) return false;
+    const picks = Math.min(2, cards.length);
+    for (let i = 0; i < picks; i++) cards[i].click();
+    this.modalOverlayEl.querySelector('#btn-confirm-draft')?.click();
+    return true;
+  }
+
+  _demoCombatSlot() {
+    const bar = Array.isArray(this.player.action_bar) ? this.player.action_bar : [];
+    for (let i = 0; i < bar.length; i++) {
+      const item = bar[i];
+      if (item && (item.type === 'weapon' || item.type === 'spell')) return i;
+    }
+    return -1;
+  }
+
+  _demoTarget(maxRange) {
+    let best = null;
+    let bestDistance = maxRange + 0.5;
+    for (const monster of this.monsters) {
+      if (!monster || monster.hp <= 0 || !monster.visible) continue;
+      const distance = Math.hypot(monster.x - this.player.x, monster.y - this.player.y);
+      if (distance >= bestDistance) continue;
+      if (!LightingSystem.hasLineOfSight(this.gridMap, this.player.x, this.player.y, monster.x, monster.y)) continue;
+      best = monster;
+      bestDistance = distance;
+    }
+    return best;
+  }
+
+  _demoFaceToward(dx, dy) {
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      if (dx !== 0) this.player.facing = dx < 0 ? 'left' : 'right';
+    } else if (dy !== 0) {
+      this.player.facing = dy < 0 ? 'up' : 'down';
+    }
+  }
+
+  _demoClearKeys() {
+    for (const key of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']) {
+      this.keysDown.delete(key);
+    }
+  }
+
+  _demoMoveTowardStairs() {
+    this._demoClearKeys();
+    const stairs = this._demoFindStairs();
+    if (!stairs) return;
+    if (this.player.x === stairs.x && this.player.y === stairs.y) return;
+    const path = this._demoFindPath(stairs.x, stairs.y);
+    if (!path.length) return;
+    const step = path[0];
+    const key = step.dx < 0 ? 'KeyA' : step.dx > 0 ? 'KeyD' : step.dy < 0 ? 'KeyW' : 'KeyS';
+    this.keysDown.add(key);
+    this._demo.stepCount += 1;
+  }
+
+  _demoFindStairs() {
+    for (let y = 0; y < this.gridMap.height; y++) {
+      for (let x = 0; x < this.gridMap.width; x++) {
+        if (this.gridMap.isStairs(x, y)) return { x, y };
+      }
+    }
+    return null;
+  }
+
+  // Breadth-first path over walkable tiles. Monsters are not treated as walls:
+  // processMovementInput stops the step and the demo attacks on the next tick.
+  _demoFindPath(targetX, targetY) {
+    const startX = this.player.x;
+    const startY = this.player.y;
+    if (!this.gridMap.isWalkable(targetX, targetY)) return [];
+    const startKey = `${startX},${startY}`;
+    const targetKey = `${targetX},${targetY}`;
+    if (startKey === targetKey) return [];
+    const queue = [{ x: startX, y: startY }];
+    const seen = new Set([startKey]);
+    const previous = new Map();
+    const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+
+    while (queue.length) {
+      const current = queue.shift();
+      const currentKey = `${current.x},${current.y}`;
+      if (currentKey === targetKey) {
+        const steps = [];
+        let key = targetKey;
+        while (key !== startKey) {
+          const parent = previous.get(key);
+          if (!parent) break;
+          const [x, y] = key.split(',').map(Number);
+          const [px, py] = parent.split(',').map(Number);
+          steps.push({ dx: x - px, dy: y - py });
+          key = parent;
+        }
+        return steps.reverse();
+      }
+      for (const [dx, dy] of dirs) {
+        const nx = current.x + dx;
+        const ny = current.y + dy;
+        const nkey = `${nx},${ny}`;
+        if (seen.has(nkey) || !this.gridMap.isWalkable(nx, ny)) continue;
+        seen.add(nkey);
+        previous.set(nkey, currentKey);
+        queue.push({ x: nx, y: ny });
+      }
+    }
+    return [];
+  }
+
+  _indexEmit(type, detail = {}) {
+    try {
+      window.dispatchEvent(new CustomEvent('lokarta:event', {
+        detail: { v: 1, type, ...detail },
+      }));
+    } catch {
+      // Events are best-effort.
+    }
+  }
+
+  _indexEmitState() {
+    if (!this.player) return;
+    const current = this.getControlState();
+    const previous = this._indexLastState;
+    if (previous) {
+      if (current.score !== previous.score || current.level !== previous.level) {
+        this._indexEmit('score', { score: current.score, xp: current.xp, level: current.level });
+      }
+      if (current.floor !== previous.floor) {
+        this._indexEmit('turn', { floor: current.floor, floorName: current.floorName });
+        this._indexEmit('state', current);
+      }
+    }
+    this._indexLastState = current;
+  }
+
+  // ==========================================================================
   // Game Loop (10Hz Tick + 60 FPS Render)
   // ==========================================================================
 
@@ -1277,6 +1526,8 @@ export class LokartaApp {
 
     // 7. Update HUD
     this.updateHUD();
+    this._indexEmitState();
+    if (this._demo.active) this._demoTick();
   }
 
   updateAnimations(dtMs) {
@@ -1360,6 +1611,7 @@ export class LokartaApp {
 
   bindInputs() {
     window.addEventListener('keydown', e => {
+      if (this._demo.active) this.stopDemo('user-input');
       this.keysDown.add(e.code);
 
       const slotIdx = GestureEngine.keyToSlotIndex(e.key);
@@ -1381,6 +1633,7 @@ export class LokartaApp {
 
     // Canvas click: targeting or looting
     this.canvas.addEventListener('click', e => {
+      if (this._demo.active) this.stopDemo('user-input');
       soundFX.init();
       const rect = this.canvas.getBoundingClientRect();
       const clickX = e.clientX - rect.left;
@@ -1411,6 +1664,7 @@ export class LokartaApp {
       const key = btn.getAttribute('data-key');
       btn.addEventListener('touchstart', e => {
         e.preventDefault();
+        if (this._demo.active) this.stopDemo('user-input');
         soundFX.init();
         this.keysDown.add(key);
       });
@@ -1418,6 +1672,10 @@ export class LokartaApp {
         e.preventDefault();
         this.keysDown.delete(key);
       });
+    });
+
+    window.addEventListener('pointerdown', () => {
+      if (this._demo.active) this.stopDemo('user-input');
     });
   }
 
@@ -2090,6 +2348,8 @@ export class LokartaApp {
   // ==========================================================================
 
   showVictoryModal() {
+    this._indexEmit('win', this.getControlState());
+    if (this._demo.active) this.stopDemo('win');
     this.modalOverlayEl.classList.remove('hidden');
     this.modalOverlayEl.innerHTML = `
       <div class="result-modal victory-modal">
@@ -2116,6 +2376,9 @@ export class LokartaApp {
   }
 
   showGameOverModal() {
+    this._indexEmit('lose', this.getControlState());
+    this._indexEmit('gameover', this.getControlState());
+    if (this._demo.active) this.stopDemo('game-over');
     soundFX.playDefeat();
     this.modalOverlayEl.classList.remove('hidden');
     this.modalOverlayEl.innerHTML = `
@@ -2136,7 +2399,22 @@ export class LokartaApp {
   }
 }
 
-// Auto-bootstrap app when DOM is ready
-window.addEventListener('DOMContentLoaded', () => {
-  window.lokarta = new LokartaApp();
-});
+// Auto-bootstrap app when DOM is ready. Module scripts can execute after
+// DOMContentLoaded in some embedded/headless contexts, so check readyState too.
+function bootLokarta() {
+  const app = new LokartaApp();
+  window.lokarta = app;
+  window.lokarta.version = 1;
+  window.lokarta.control = {
+    getState: () => app.getControlState(),
+    startDemo: () => app.startDemo(),
+    stopDemo: () => app.stopDemo(),
+    restart: () => app.restart(),
+  };
+}
+
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', bootLokarta, { once: true });
+} else {
+  bootLokarta();
+}

@@ -100,6 +100,18 @@ export class AudioSystem {
     return this.isMuted;
   }
 
+  /**
+   * Enabled is the inverse of muted; these aliases keep the UI-facing API
+   * (`soundFX.enabled` / `soundFX.setEnabled`) consistent with setMuted.
+   */
+  get enabled() {
+    return !this.isMuted;
+  }
+
+  setEnabled(enabled) {
+    return !this.setMuted(!enabled);
+  }
+
   canPlay() {
     if (this.isMuted) return false;
     if (!this.ctx) {
